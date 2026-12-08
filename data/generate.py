@@ -8,6 +8,7 @@ Writes into --out:
   plants.csv lines.csv products.csv bom.csv parts_catalogue.csv stock.csv
   schedule.csv discontinuations.csv scenarios.csv scenario_delays.csv
   meta.json                {"statement": 4, "seed", "as_of_date", "params": {"recert_days": 30}}
+  graph.json               validated manufacturing knowledge graph
   _key/answer_key.json     record types `events` (with `qualifying`) and `cutoffs`
 
 Planted (statement page, exact): 10 events = 6 exact + 2 needing
@@ -33,6 +34,7 @@ import math
 import random
 import re
 import string
+import sys
 import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -2042,11 +2044,14 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
 
 def generate(seed: int, out: Path) -> dict[str, int]:
     """Write the data dir. Returns row counts per table."""
+    from graph.builder import write_graph
+
     data = build(seed)
     (out / "_key").mkdir(parents=True, exist_ok=True)
     for table in CSV_TABLES:
         write_csv(out / f"{table}.csv", data[table])
     (out / "meta.json").write_text(json.dumps(data["meta"], indent=1), encoding="utf-8")
+    write_graph(out)
     (out / "_key" / "answer_key.json").write_text(
         json.dumps(data["answer_key"], indent=1), encoding="utf-8"
     )
@@ -2067,4 +2072,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Keep direct script invocation working from any current directory.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     main()

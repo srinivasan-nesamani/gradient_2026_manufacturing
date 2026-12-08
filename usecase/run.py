@@ -363,6 +363,7 @@ def run_usecase(
             )
             ctx = BlockContext(
                 store=store,
+                data_dir=data_dir,
                 graph=graph,
                 model=model,
                 settings=settings,

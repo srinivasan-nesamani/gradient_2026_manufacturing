@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: build_manufacturing_graph
+version: 1.0.0
+description: Builds a GraphFile from the binding Manufacturing Statement 4 dataset.
+use_when:
+  - A manufacturing use case needs BOM, stock, catalogue or schedule relationships.
+not_for:
+  - Replaying scenarios or choosing substitute parts.
+inputs: []
+outputs:
+  - name: nodes
+    type: list[NodeSpec]
+  - name: edges
+    type: list[EdgeSpec]
+data_needed:
+  - plants.csv
+  - lines.csv
+  - products.csv
+  - bom.csv
+  - parts_catalogue.csv
+  - stock.csv
+  - schedule.csv
+  - discontinuations.csv
+  - meta.json
+writes: []
+needs_approval: false
+use_case_types:
+  - process_optimization

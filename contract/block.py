@@ -63,6 +63,7 @@ class BlockContext:
     block_version: str = ""
     decisions: list[Decision] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    data_dir: Path | None = None
     _starts: tuple[int, int, int] = field(init=False, default=(0, 0, 0))
 
     def __post_init__(self) -> None:
