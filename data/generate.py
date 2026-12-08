@@ -1568,6 +1568,42 @@ def run_checks(ctx: dict[str, Any]) -> None:
     check(len(leaves) >= N_BOM_PARTS, f"{len(leaves)} BOM leaves")
     check(len(parts) >= N_CATALOGUE, "catalogue size")
     check(
+        len(ctx["plants"]) >= 3 and len(ctx["line_ids"]) >= 12,
+        "fewer than 3 plants or 12 lines",
+    )
+    for plant in ctx["plants"]:
+        check(
+            sum(lp[x] == plant for x in ctx["line_ids"]) >= 3,
+            f"{plant}: fewer than 3 lines",
+        )
+    check(len(ctx["prod_line"]) >= 40, "fewer than 40 products")
+    # day 1 is a Monday, so `day // 7` is the Monday-to-Sunday week (same_line)
+    check(ctx["as_of"].weekday() == 0, "as_of_date is not a Monday")
+    # BOM depth (re-check of the build stage): deepest part 3-4, any part 1-4
+    for pid, dep in ctx["depths_of"].items():
+        all_depths = set().union(*dep.values())
+        check(
+            max(all_depths) in (3, 4) and all_depths <= {1, 2, 3, 4},
+            f"{pid}: BOM depths {sorted(all_depths)}",
+        )
+    # scenarios: scenario 0 is normal conditions; value ranges (SCHEMA 4)
+    for s, per_line in enumerate(ctx["scen"]):
+        for lid in ctx["line_ids"]:
+            vals = per_line[lid]
+            check(len(vals) == HORIZON, f"s{s}/{lid}: scenario rows")
+            for m, dr in vals:
+                if s == 0:
+                    check(
+                        Decimal(m) == 1 and Decimal(dr) == 0,
+                        f"s0/{lid}: not normal conditions",
+                    )
+                check(
+                    Decimal("0.700") <= Decimal(m) <= Decimal("1.400")
+                    and Decimal(0) <= Decimal(dr) <= Decimal("0.0800"),
+                    f"s{s}/{lid}: multiplier or defect rate out of range",
+                )
+    check(len(ctx["scen"]) == N_SCENARIOS, "scenario count")
+    check(
         sorted(e.kind for e in events)
         == sorted(["exact"] * 7 + ["recert"] * 2 + ["none"]),
         "event kinds",
@@ -1874,6 +1910,11 @@ def run_checks(ctx: dict[str, Any]) -> None:
         for b in bs:
             per_day[b["day"]] = per_day.get(b["day"], 0) + 1
             check(20 <= b["qty"] <= 500, "batch_qty range")
+            check(0 <= b["day"] < HORIZON, f"{lid}: batch outside the 90 days")
+            check(
+                ctx["prod_line"][b["product"]] == lid,
+                f"{lid}: batch of a product made on another line",
+            )
         check(
             max(per_day.values(), default=0) <= ctx["max_per_day"][lid],
             f"{lid}: too many batches a day",
