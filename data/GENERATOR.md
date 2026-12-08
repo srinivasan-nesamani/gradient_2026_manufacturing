@@ -3,13 +3,13 @@
 This document explains how the statement 4 (manufacturing) data generator works.
 The judges' [SCHEMA.md](SCHEMA.md) (v1) is binding. It defines the tables and the
 rules. This file explains how the code meets them. Line numbers refer to
-`generate.py` as of this writing (about 2,070 lines).
+`generate.py` as of this writing (about 2,110 lines).
 
 ```
 python data/generate.py --seed 42 --out data/out
 ```
 
-Building one seed takes about 1.5 s. The output depends only on the seed, so the
+Building one seed takes 0.3 to 1.5 s. The output depends only on the seed, so the
 same seed always gives byte-identical files.
 
 ---
@@ -36,7 +36,7 @@ No model is called and there is no network access. Randomness comes only from
 | `discontinuations.csv` | the events (notice date, last delivery date, …) |
 | `scenarios.csv`, `scenario_delays.csv` | 50 scenarios: demand multipliers, defect rates, supplier delays |
 | `meta.json` | given to teams: `statement`, `seed`, `as_of_date`, `params.recert_days` |
-| `_key/answer_key.json` | hidden from teams: qualifying parts per event, best cutoff per event |
+| `_key/answer_key.json` | hidden from teams: per event the correct substitute, `needs_recert`, `rejected`, `tags` and `qualifying`; best cutoff per event and affected line (section 11) |
 
 ---
 
@@ -56,8 +56,8 @@ No model is called and there is no network access. Randomness comes only from
 | 983–1236 | **planted parts** | `variant`, `apply_failure`, `to_other_unit`, `plant_event_parts`, `resolve_conflicts`, `push_away`, `rank_event` |
 | 1238–1424 | **spec_text** | `S_TEMPLATES`, `structured_text`, `parse_structured`, `freeform_text`, `assign_freeform`, `freeform_states_truth` |
 | 1426–1549 | **simulator** | `simulate`, `first_batch_on_or_after`, `compute_cutoffs` |
-| 1551–1902 | **self-checks** | `run_checks`, `affected_lines` |
-| 1904–2070 | **output** | `tables`, `CSV_TABLES`, `write_csv`, `generate`, `main` |
+| 1551–1943 | **self-checks** | `run_checks`, `affected_lines` |
+| 1945–2111 | **output** | `tables`, `CSV_TABLES`, `write_csv`, `generate`, `main` |
 
 ---
 
@@ -96,7 +96,9 @@ that runs out in every scenario. The generator does not use a constraint solver.
 Each stage makes a plausible random choice and raises `Retry("reason")` when it
 breaks a rule. `build()` then starts over with a new attempt number. The attempt
 number is part of the RNG string, so the output is still a pure function of the seed.
-In practice, all 15 tested seeds succeed on attempt 0. Retries are a safety net.
+In practice, of seeds 1–15, 7 and 42 all but one succeed on attempt 0; seed 14
+fails attempt 0 (`stock cannot both last and run out`) and builds on a later
+attempt. Retries are a safety net.
 
 `run_checks` runs last and is the final gate. It collects every broken rule and
 raises a single `Retry` that lists them. **A data folder is written only if every
@@ -110,7 +112,7 @@ check passed.**
 
 | Field | Meaning |
 |---|---|
-| `key`, `part_id` | internal int key; public `P-xxxxx` id assigned in stage 8 |
+| `key`, `part_id` | internal int key; public id `PRT` + 5 digits (e.g. `PRT00784`, SCHEMA §2) assigned in stage 8 |
 | `family`, `dims`, `tol` | family name; `{dimension name: Decimal mm}`; ± tolerance in mm |
 | `rating`, `unit` | rating as written, in `unit` (it may be an alternate unit of the same kind); `base_rating` converts it to the kind's base unit |
 | `material`, `certs` | canonical material; set of certifications |
@@ -136,7 +138,9 @@ There is one `Event` per discontinuation. It holds:
 - `orig`: the discontinued part
 - the affected `products` and their `placements` (product, depth)
 - the `required` certs
-- `notice`, `last_delivery`, `sub_lead` and `delays`
+- `notice`, `last_delivery`, `sub_lead` (the winner's `lead_time_days`), `lead`
+  (`sub_lead` + `recert_days` if needed; drives the expected arrival) and `delays`
+- `event_id` and the affected `lines`
 - planning flags: `tie`, `alt_unit`, `lookalike`
 - results: `winner`, `winner_recert`, `qualifying`, `rejected`
 
@@ -189,9 +193,9 @@ asks for. So each event gets a hand-built neighbourhood around its original:
 | Function | Role |
 |---|---|
 | `variant(rng, o, required, recert=)` | Clones the original and nudges dims, rating, cost and lead *inside* the margins. Gives a qualifying part, with or without the required certs. |
-| `apply_failure(rng, p, o, rule)` | Turns a variant into a **near-miss** that fails exactly one rule: a dimension out of tolerance, rating too low, wrong material, or wrong family. Near-misses are made cheaper than the substitute, so "pick the cheapest" is a trap. |
+| `apply_failure(rng, o, p, spec, taken)` | Turns a variant into a **near-miss** that fails exactly one rule: a dimension out of tolerance, rating too low, wrong material, or wrong family. Near-misses are made cheaper than the substitute, so "pick the cheapest" is a trap. |
 | `to_other_unit(rng, p)` | Rewrites a rating in another unit of the same kind (for example kW → W), keeping the value exact to 3 decimals. |
-| `plant_event_parts(rng, e, …)` | Builds one event's full set: original, substitute, extra qualifiers, near-misses, ≥3 cheaper **discontinued look-alikes**, cost ties, alternate-unit ratings. Checks everything against `BASE_RANGE`. |
+| `plant_event_parts(rng, e, …)` | Builds one event's full set: original, substitute, extra qualifiers, near-misses, cost ties, alternate-unit ratings, and for some events one cheaper **discontinued look-alike** (`plan_events` gives one to about half the events and always to the no-substitute event; `run_checks` requires at least 3 events with a substitute to have one, SCHEMA 6). Checks everything against `BASE_RANGE`. |
 | `far_apart(a, b)` | Keeps the two originals that share a family pair far enough apart that their neighbourhoods do not overlap. |
 | `resolve_conflicts` / `push_away` | Background parts are random. If one accidentally qualifies for an event, it is pushed out of tolerance. If two events' planted parts clash, the attempt retries. |
 
@@ -262,10 +266,11 @@ true value. The checks also confirm that S1–S4 cannot parse it.
 - **Supply** per event part: on hand + `on_order` arriving at `last_delivery_date`. Quality-hold stock is not usable. The substitute arrives at `arrival(s)` (lead + recert + scenario delay).
 - **Policy**:
   - `never`: never switch.
-  - *fixed rule*: switch when stock falls below safety stock, but never before notice.
-  - *explicit plan*: switch on a given batch per event.
-- **Per batch**: if the batch's need cannot be met by the part in use, the batch **stops** (stoppage hours). Old stock left at the switch is **scrap** (units × cost).
-- **Returns**: scrap, stopped batches and hours, per event.
+  - `"fixed"` (the baseline): each affected line switches at its first batch on or after `notice_date` at whose start the plant's usable old stock is **at or below** `safety_stock` (`<=`); if that never happens, it never switches.
+  - *explicit plan*: a switch batch per (event, line).
+- **Per batch**: before the switch batch the batch takes the old part; from the switch batch on it needs the substitute to have arrived. If any tracked part it needs is short, the batch **stops**: it uses nothing and is not rescheduled.
+- **Returns** `{"stopped": stopped batches per line, "usable": usable old stock per (event, plant) at the end of day 90, "switch": switch batch per (event, line)}`. It does not compute scrap or hours.
+- **Scrap** (statement, computed by the caller): usable old-part units left at the end of day 90 × the old part's `unit_cost`, only at plants with at least one affected line, and only where every affected line at that plant has switched (switch batch ≤ its last `batch_no`). **Stoppage hours** = stopped batches × `batch_hours`. Events without a substitute are left out.
 
 `compute_cutoffs(ctx)` (L1513) builds the answer key's best switch per event. It moves
 one event at a time, in scenario 0. Candidates run from the first batch on or after
@@ -292,24 +297,26 @@ finished `ctx`, independently of how it was built:
 
 | Block (line) | Checks |
 |---|---|
-| 1566 sizes | table sizes, planted counts per event, ≥ 60 active parts per family, discontinued share |
-| 1616 spec_text | structured texts round-trip; free-form texts are not parseable by S1–S4 and state every truth; free-form shares per family; ≥ 3 substitutes and ≥ 4 near-misses free-form; devices recorded |
-| 1660 traps | margins; ≥ 3 alternate-unit ratings, one exactly equal; ≥ 2 cost ties, one `recert_shorter`; near-misses cheaper than the substitute; ≥ 3 cheaper discontinued look-alikes |
-| 1728 dates and tags | notice and last-delivery order; expected arrival ≤ day 70; each of `multi_level`, `recert`, `late_substitute`, `quality_hold`, `same_line` set **exactly** when its condition holds |
-| 1799 stock | stock rules; safety stock 5–20 days of normal use on every row |
-| 1823 statement | the part runs out in every scenario; hindsight gives zero stoppage in ≥ 95% of (event, scenario) pairs; the fixed rule never switches before notice; cutoffs are consistent with the joint simulation |
-| 1866 schedule and key | schedule integrity; answer key consistent with the tables |
+| 1566 sizes | table sizes (≥ 3 plants, ≥ 12 lines, ≥ 3 lines per plant, ≥ 40 products), planted counts per event, ≥ 60 active parts per family, discontinued share; `as_of_date` is a Monday; BOM depth (deepest part 3–4, any part 1–4); scenario 0 is normal conditions (multiplier 1, no defects) and every scenario value is in range |
+| 1652 spec_text | structured texts round-trip; free-form texts are not parseable by S1–S4 and state every truth; free-form shares per family; ≥ 3 substitutes and ≥ 4 near-misses free-form; devices recorded |
+| 1696 traps | margins; ≥ 3 alternate-unit ratings, one exactly equal; ≥ 2 cost ties, one `recert_shorter`; near-misses cheaper than the substitute; ≥ 3 cheaper discontinued look-alikes |
+| 1764 dates and tags | affected lines as planted and at most one per plant per event; notice and last-delivery order; expected arrival ≤ day 70; each of `multi_level`, `recert`, `late_substitute`, `quality_hold`, `same_line` set **exactly** when its condition holds |
+| 1835 stock | stock rules; safety stock 5–20 days of normal use on every row |
+| 1859 statement | the part runs out in every scenario; hindsight gives zero stoppage in ≥ 95% of (scenario, line) pairs; the fixed rule never switches before notice; cutoffs are consistent with the joint simulation |
+| 1902 schedule and key | schedule integrity (`batch_no` gapless, batches inside the 90 days, each product on its own line, daily cap, products per line); `qty_per` range; unique `part_id` |
 
 All failures are collected, then raised together as one `Retry`.
 
 ---
 
-## 11. Output (`tables`, L1907)
+## 11. Output (`tables`, L1948)
 
 `tables(ctx)` is the only function that knows the CSV column names in SCHEMA section 4.
 It turns `Part`, `Event` and the schedule into rows. It also builds:
 
-- **`answer_key`**: for each event, its `event_id`, its qualifying parts (marked with recert or not) and the winner, plus the `cutoffs` from `compute_cutoffs`.
+- **`answer_key`**: `{"statement": 4, "seed", "records": {"events", "cutoffs"}}`.
+  - `events`, one per event: `event_id`, `correct_substitute` (`part_id` or `null`), `needs_recert` (`false` when there is no substitute), `rejected` (`[{part_id, failed_spec}]`, the 2 near-misses), `tags`, and `qualifying`: every qualifying `part_id`, a plain sorted list with no recert marking (SCHEMA §7).
+  - `cutoffs`, from `compute_cutoffs`: `event_id`, `line_id`, `best_switch_batch_no`, one per event with a substitute and affected line.
 - **`meta`**: `statement` (4), `seed`, `as_of_date`, and `params: {recert_days: 30}`.
 
 `generate()` writes the 10 CSVs (in `CSV_TABLES` order), `meta.json` and
@@ -325,8 +332,8 @@ It turns `Part`, `Event` and the schedule into rows. It also builds:
 | Add a unit, material alias or family | `UNITS` / `UNIT_WORDS` / `MATERIAL_ALIASES` / `PAIRS`; these must match SCHEMA section 3 |
 | Add free-form phrasing | `templates/spec_text_freeform.json`, keeping the `{placeholders}` |
 | Add a new trap type | plant it in `plant_event_parts`, confirm it in `rank_event`, and assert it in `run_checks` |
-| Change the switching rules | `simulate` and `compute_cutoffs`; the statement checks at L1823 will tell you if a guarantee breaks |
-| Debug a seed that won't build | `build()` prints the last 3 `Retry` reasons when it gives up |
+| Change the switching rules | `simulate` and `compute_cutoffs`; the statement checks at L1859 will tell you if a guarantee breaks |
+| Debug a seed that won't build | `build()` exits (`SystemExit`) with the last 3 `Retry` reasons when it gives up |
 
 **Rule of thumb:** every guarantee lives in three places. It is planted in a build
 stage, confirmed locally (`rank_event` or a `Retry` in the stage), and re-checked
