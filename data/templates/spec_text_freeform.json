@@ -1,0 +1,42 @@
+{
+  "_about": "Team-owned free-form spec_text pool for statement 4 (data/SCHEMA.md 5.3). Never shared with the other team. data/generate.py picks and fills these with random.Random(seed) from the structured truth; it never calls a model. Device ids F1-F6 are the schema's.",
+  "dimension_phrases": {
+    "_note": "F1: every dimension is named by its canonical name or a 5.4 synonym, never as a x b x c. Entries marked syn use a synonym.",
+    "bore": {"name": ["a bore of {v} mm", "a {v} mm bore"], "syn": ["a {v} mm inner bore"]},
+    "outer diameter": {"name": ["an outer diameter of {v} mm"], "syn": ["{v} mm OD", "an outside diameter of {v} mm"]},
+    "inner diameter": {"name": ["an inner diameter of {v} mm"], "syn": ["{v} mm ID", "an inside diameter of {v} mm"]},
+    "cross section": {"name": ["a cross section of {v} mm"], "syn": ["a {v} mm cord", "a {v} mm section"]},
+    "width": {"name": ["a width of {v} mm"], "syn": ["{v} mm wide"]},
+    "length": {"name": ["a length of {v} mm"], "syn": ["{v} mm long"]},
+    "height": {"name": ["a height of {v} mm"], "syn": ["{v} mm high", "{v} mm tall"]},
+    "diameter": {"name": ["a diameter of {v} mm"], "syn": ["{v} mm dia."]},
+    "pitch diameter": {"name": ["a pitch diameter of {v} mm"], "syn": ["a {v} mm pitch circle"]},
+    "face width": {"name": ["a face width of {v} mm"], "syn": ["a {v} mm face"]},
+    "frame diameter": {"name": ["a frame diameter of {v} mm"], "syn": ["a {v} mm frame"]},
+    "shaft diameter": {"name": ["a shaft diameter of {v} mm"], "syn": ["a {v} mm shaft"]}
+  },
+  "tolerance_plain": ["±{t} mm on every size", "with a tolerance of ±{t} mm"],
+  "tolerance_prose": ["held to {t} mm either side", "plus or minus {t} mm on every size"],
+  "rating_phrases": ["is rated {r}", "handles up to {r}", "is good for {r}", "is rated at {r}"],
+  "certs_plain": ["Certifications: {list}."],
+  "certs_plain_none": ["Certifications: none."],
+  "certs_prose": ["Carries the {list} marks.", "Meets {list}.", "Approved to {list}.", "Holds {list} certification."],
+  "certs_prose_none": ["No third-party approvals.", "Carries no certification marks."],
+  "distractors": [" Sold in packs of {n}.", " Each piece weighs {g} g.", " Works from -20 to {c} °C.", " Packs of {n}, {g} g each."],
+  "layouts": [
+    "This {noun} is made of {material}. It has {dims}, {tol}. It {rating}. {certs}{extra}",
+    "{Noun} in {material}, with {dims}; {tol}. It {rating}. {certs}{extra}",
+    "In {material}: this {noun} {rating}. It has {dims}, {tol}. {certs}{extra}",
+    "Supplier note: {dims}, {tol}. Body in {material}. The part {rating}. {certs}{extra}",
+    "{Noun}, {material} construction, with {dims} ({tol}). The unit {rating}. {certs}{extra}",
+    "Each {noun} {rating} and is machined from {material}. It has {dims}, {tol}. {certs}{extra}",
+    "The {noun} has {dims}, {tol}. Material is {material}. It {rating}. {certs}{extra}",
+    "{certs} This {noun} {rating}. It has {dims}, {tol}, in {material}.{extra}",
+    "Datasheet extract. The {noun} has {dims}; {tol}. It {rating}. Produced in {material}. {certs}{extra}",
+    "Built from {material}, this {noun} {rating}. It has {dims}, {tol}. {certs}{extra}",
+    "{Noun} with {dims}, {tol}, made of {material}. It {rating}. {certs}{extra}",
+    "Catalogue entry: {noun}, {material}. It has {dims}, {tol}. It {rating}. {certs}{extra}",
+    "Replacement {noun} in {material}; it has {dims}, {tol}; it {rating}. {certs}{extra}",
+    "For this {noun}: {dims}, {tol}. It {rating} and comes in {material}. {certs}{extra}"
+  ]
+}
