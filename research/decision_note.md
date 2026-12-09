@@ -42,3 +42,18 @@ useful to the next team; keep them.
 ## Open questions
 
 What you would test next with another week.
+
+## Simulator: copied, not shared
+
+Blocks may not import each other, so the day-by-day switchover simulator has one
+master, `blocks/_shared/sim.py`, which is copied byte for byte into
+`blocks/plan_switchover/` and `blocks/replan_switchover/`.
+`tests/test_sim_copies.py` fails if a copy differs from the master.
+
+It matches the generator's own replay exactly on seed 42: the fixed rule in 50 of
+50 scenarios, the cutoff plan in 50 of 50, and all 13 cutoffs are reproduced.
+
+One deliberate difference: on-order stock arrives once per plant, as the
+statement says. The generator adds it once per affected line. The two differ only
+when two affected lines of one event share a plant, which the generator never
+produces.
