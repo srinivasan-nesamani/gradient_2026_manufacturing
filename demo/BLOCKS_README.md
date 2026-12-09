@@ -12,7 +12,7 @@ A model is used only to read free-form spec text and in the agent that chooses t
 
 | # | Block | Stage | Its one job | Input → output | Model? |
 |---|---|---|---|---|---|
-| 1 | `load_production_data` | 1 | Check types and keys, then build the clean tables: parts, BOM, stock (with usable stock = on_hand − quality_hold), schedule, scenarios | raw tables → `clean.*` | no |
+| 1 | `load_data` | 1 | Check types and keys, then build the clean tables: parts, BOM, stock (with usable stock = on_hand − quality_hold), schedule, scenarios | raw tables → `clean.*` | no |
 | 2 | `explode_bom` | 1 | Multi-level use per product: the sum over every BOM path of the product of `qty_per`, plus depth | `clean.bom` → `kpi.part_use`, `kpi.daily_demand` | no |
 | 3 | `build_plant_graph` | 1→2 | Build the knowledge graph: product → assembly → part, product → line → plant | clean tables → graph nodes and edges | no |
 | 4 | `trace_where_used` | 2 | For each event, walk the graph to find the affected products, depths, lines (at most one per plant), batches on or after notice, and the union of required certs | events + graph → affected sets | no |
