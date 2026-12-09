@@ -1,0 +1,180 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: load_data
+version: 1.0.0
+description: >
+  Loads raw production tables (plants, lines, products, bill of materials, parts
+  catalogue, stock, schedule, discontinuations, scenarios) into typed, checked
+  clean tables. Casts every column to its declared type (exact decimals, never
+  floats; pipe-separated cells become lists), drops or stops on rows with a bad
+  value, an empty or duplicate key, a reference to a missing row, or a failed row
+  rule, and adds derived columns such as usable stock. The layout is a setting, so
+  the same block loads any set of CSV tables.
+use_when:
+  - A use case starts from raw CSV tables and later steps need typed, trusted clean tables.
+  - Quantities feed exact arithmetic (rounding to fixed decimals), so floats are not safe.
+not_for:
+  - Computing business measures (use per unit, demand, affected lines); later blocks do that from clean.*.
+  - Reading free text such as spec_text; it is copied as text, not parsed.
+  - Range checks that belong to the data generator (e.g. batch size limits); add them as row_rules if you need them.
+inputs: []
+outputs:
+  - name: tables
+    type: list[TableLoad]
+    description: Per table, clean.<name>, raw.<name>, raw_rows, clean_rows, dropped_rows.
+  - name: issues
+    type: list[LoadIssue]
+    description: The first max_issues_listed problem rows (table, row_id = key values joined with "|", problem).
+  - name: issue_count
+    type: int
+    description: All problem rows across tables, listed or not.
+  - name: summary
+    type: str
+data_needed:
+  - "raw.<table> for every table in the tables setting, with every listed column (default: the 10 Statement 4 CSVs)"
+writes:
+  - "clean.<table> for every table in the tables setting (default: clean.plants, clean.lines, clean.products, clean.bom, clean.parts_catalogue, clean.stock, clean.schedule, clean.discontinuations, clean.scenarios, clean.scenario_delays)"
+needs_approval: false
+use_case_types:
+  - process_optimization
+  - process_automation
+  - analytics_automation
+settings:
+  tables:
+    default:
+      plants:
+        plant_id: text
+      lines:
+        line_id: text
+        plant_id: text
+        batch_hours: int
+        setup_minutes: int
+      products:
+        product_id: text
+        line_id: text
+        required_certifications: list
+      bom:
+        parent_id: text
+        child_id: text
+        qty_per: decimal(10,2)
+      parts_catalogue:
+        part_id: text
+        part_family: text
+        supplier_id: text
+        lead_time_days: int
+        unit_cost: decimal(12,2)
+        status: text
+        spec_text: text
+      stock:
+        part_id: text
+        plant_id: text
+        on_hand: int
+        on_order: int
+        quality_hold_qty: int
+        safety_stock: int
+      schedule:
+        date: date
+        line_id: text
+        product_id: text
+        batch_no: int
+        batch_qty: int
+      discontinuations:
+        event_id: text
+        part_id: text
+        notice_date: date
+        last_delivery_date: date
+      scenarios:
+        scenario_id: int
+        date: date
+        line_id: text
+        use_multiplier: decimal(8,3)
+        defect_rate: decimal(8,4)
+      scenario_delays:
+        scenario_id: int
+        event_id: text
+        supplier_delay_days: int
+    description: 'Table -> {column: type}, in load order (parents before the tables that reference them).
+      Types: text, int, date, list (pipe-separated), decimal(p,s).'
+  keys:
+    default:
+      plants:
+      - plant_id
+      lines:
+      - line_id
+      products:
+      - product_id
+      bom:
+      - parent_id
+      - child_id
+      parts_catalogue:
+      - part_id
+      stock:
+      - part_id
+      - plant_id
+      schedule:
+      - line_id
+      - batch_no
+      discontinuations:
+      - event_id
+      scenarios:
+      - scenario_id
+      - date
+      - line_id
+      scenario_delays:
+      - scenario_id
+      - event_id
+    description: Table -> key columns. An empty key value or a duplicated key is a problem row.
+  references:
+    default:
+    - lines.plant_id -> plants.plant_id
+    - products.line_id -> lines.line_id
+    - stock.part_id -> parts_catalogue.part_id
+    - stock.plant_id -> plants.plant_id
+    - schedule.line_id -> lines.line_id
+    - schedule.product_id -> products.product_id
+    - discontinuations.part_id -> parts_catalogue.part_id
+    - scenarios.line_id -> lines.line_id
+    - scenario_delays.event_id -> discontinuations.event_id
+    description: '''child.col -> parent.col'': the value must exist in the already-loaded clean parent
+      table.'
+  row_rules:
+    default:
+      lines:
+      - batch_hours > 0
+      bom:
+      - qty_per > 0
+      - parent_id <> child_id
+      parts_catalogue:
+      - status IN ('active', 'discontinued')
+      - lead_time_days >= 0
+      - unit_cost >= 0
+      stock:
+      - on_hand >= 0
+      - on_order >= 0
+      - quality_hold_qty >= 0
+      - safety_stock >= 0
+      - quality_hold_qty <= on_hand
+      schedule:
+      - batch_no >= 1
+      - batch_qty > 0
+      discontinuations:
+      - last_delivery_date >= notice_date
+      scenarios:
+      - use_multiplier >= 0
+      - defect_rate >= 0
+      - defect_rate < 1
+      scenario_delays:
+      - supplier_delay_days >= 0
+    description: Table -> SQL conditions on the typed columns; a row where one is false is a problem row
+      (NULL passes).
+  derived_columns:
+    default:
+      stock:
+        usable_qty: on_hand - quality_hold_qty
+    description: 'Table -> {new column: SQL expression on typed columns}, added to the clean table.'
+  on_issue:
+    default: drop_row
+    description: drop_row (keep loading without the bad rows) or fail (stop at the first table with a
+      bad row).
+  max_issues_listed:
+    default: 50
+    description: How many problem rows to return and record as decisions; all are counted in issue_count.

@@ -1,7 +1,7 @@
 # Your use case: a chain of blocks. Copy the shape of examples/sample_reviews/usecase.yaml.
-name: my_use_case
-statement: 0                     # your problem statement number
-description: One sentence on the question your use case answers.
+name: switch_to_substitute_part
+statement: 4
+description: Choose a substitute for each discontinued part and plan the switch-over without scrap or stoppage.
 
 # Paths are relative to the repo root. --data-dir on the command line overrides data_dir.
 blocks_dir: blocks
@@ -9,7 +9,10 @@ data_dir: data/out
 graph: null                      # e.g. "{data_dir}/graph.json" or graph/graph.json
 outbox: outbox
 
-steps: []
+steps:
+  # Stage 1: raw CSVs -> typed, checked clean.* tables (exact decimals, usable stock).
+  - id: loaded
+    block: load_data
 
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
