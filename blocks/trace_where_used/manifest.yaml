@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: trace_where_used
+version: 1.0.0
+description: >
+  Where-used trace for parts that are going away. For every discontinuation event,
+  finds every product whose bill of materials contains the part (at any depth),
+  and every line, plant and scheduled batch that uses it on or after the notice
+  date. Writes one row per affected batch with its evidence id (line_id|batch_no)
+  and its unrounded base need, and per event lists the products (+ BOM depth), the
+  affected lines with their plants, the certifications required by any product
+  containing the part, and problems (part in no BOM, nothing scheduled after the
+  date, too many affected lines in one plant). The lookup is also a plain
+  function, trace_where_used(store, part_id, from_date), for reuse as an agent tool.
+use_when:
+  - A part is discontinued, recalled or changed and you need every product, line, plant and batch it touches from a date on.
+  - A later step needs the certifications a replacement part must hold across every product that uses the part.
+not_for:
+  - Computing part use per unit from a BOM (run explode_bom first; this block reads its kpi tables).
+  - Rounding needs or applying scenario multipliers and defect rates (base_need is left unrounded).
+  - Choosing a substitute or a switch point.
+inputs: []
+outputs:
+  - name: events
+    type: list[EventTrace]
+    description: Per event, event_id, part_id, from_date (= notice date), products [product_id, depth, affected], lines [line_id, plant_id, first_batch_no, batches], required_certifications, batches, problems.
+  - name: affected_batch_rows
+    type: int
+    description: Rows written to kpi.affected_batches.
+  - name: problem_count
+    type: int
+    description: Problems across all events.
+  - name: summary
+    type: str
+data_needed:
+  - "clean.discontinuations (event_id, part_id, notice_date)"
+  - "clean.schedule (line_id, batch_no, date, product_id)"
+  - "clean.products (product_id, required_certifications as a list)"
+  - "clean.lines (line_id, plant_id)"
+  - "kpi.part_use (product_id, part_id, depth), from explode_bom"
+  - "kpi.batch_part_need (line_id, batch_no, part_id, base_need), from explode_bom"
+writes:
+  - "kpi.affected_batches (event_id, part_id, plant_id, line_id, batch_no, batch_id = line_id|batch_no, date, product_id, base_need)"
+needs_approval: false
+use_case_types:
+  - process_optimization
+  - process_automation
+  - analytics_automation
+settings:
+  max_lines_per_plant:
+    default: 1
+    description: Most affected lines an event may have in one plant; more is reported as a problem (the run continues).
