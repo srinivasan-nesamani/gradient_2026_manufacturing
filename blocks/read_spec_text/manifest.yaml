@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: read_spec_text
+version: 1.0.0
+description: Extract canonical part specifications and cite the source catalogue row.
+use_when:
+  - A catalogue contains manufacturing specifications in the agreed S1–S4 or free-form styles.
+  - Later steps need dimensions, tolerance, rating, material, and certifications.
+not_for:
+  - Comparing parts, ranking substitutes, or deciding re-certification.
+  - Inferring missing facts or reading a catalogue directly from the filesystem.
+inputs: []
+outputs:
+  - name: specs
+    type: list[ParsedPartSpec]
+    description: Validated facts or an unresolved outcome for each valid catalogue identifier.
+data_needed:
+  - raw.parts_catalogue (part_id, part_family, spec_text)
+writes: []
+needs_approval: false
+settings:
+  method:
+    default: rules
+    description: S1–S4 rules only, or rules+model for free-form when a model is configured.
+  max_model_parts:
+    default: 0
+    description: Maximum free-form parts submitted to the model, including parts that need repair.
+use_case_types:
+  - process_optimization
