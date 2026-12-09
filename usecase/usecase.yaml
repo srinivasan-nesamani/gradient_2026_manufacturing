@@ -14,6 +14,12 @@ steps:
   - id: loaded
     block: load_data
 
+  # Stage 3: hard-spec matching and ranking.
+  # Block 4 must supply events with event_id, part_id and required_certs.
+  # Required store data: clean.parts, Block 6's clean.part_specs and recert_days.
+  - id: matched
+    block: match_hard_specs
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results: {}
