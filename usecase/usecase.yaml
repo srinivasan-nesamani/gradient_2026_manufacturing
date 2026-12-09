@@ -14,6 +14,10 @@ steps:
   - id: loaded
     block: load_data
 
+  # Stage 1: purchased-part use per product unit (every BOM path) and per batch.
+  - id: bom
+    block: explode_bom
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results: {}
