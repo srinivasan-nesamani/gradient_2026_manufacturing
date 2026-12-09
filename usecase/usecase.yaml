@@ -18,8 +18,8 @@ steps:
   - id: parsed_specs
     block: read_spec_text
     settings:
-      method: rules
-      max_model_parts: 0
+      method: rules+model
+      max_model_parts: 208
 
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
