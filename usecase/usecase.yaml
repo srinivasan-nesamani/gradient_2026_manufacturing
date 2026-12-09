@@ -18,6 +18,11 @@ steps:
   - id: bom
     block: explode_bom
 
+  # Stage 2: knowledge graph (plant, line, product, BOM, part, family, supplier);
+  # block 8 builds Graph($plant_graph.graph) and gives the agent .as_tools().
+  - id: plant_graph
+    block: build_plant_graph
+
   # Stage 2: every product, line, plant and batch using each event's part from notice on.
   - id: where_used
     block: trace_where_used

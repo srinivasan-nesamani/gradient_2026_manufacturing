@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: build_plant_graph
+version: 1.0.0
+description: >
+  Builds a knowledge graph of a manufacturing network from clean tables: plants,
+  lines, products, assemblies and purchased parts (multi-level bill of materials
+  with qty_per on each link), part families with links between sibling families,
+  and suppliers. Assembly vs part is read from the BOM's shape, not from id
+  prefixes. Catalogue parts used by no product (possible substitutes) are included
+  by default. The result is a GraphFile (nodes, edges) that contract.graph.Graph
+  loads; Graph.as_tools() gives an agent find / neighbors / path lookups over it.
+  No AI, writes no tables, never copies free-text spec_text into the graph.
+use_when:
+  - An agent or a later step needs to explore how plants, lines, products, BOM levels, parts, families and suppliers connect.
+  - Where-used or "what could replace this part" questions are easier as graph walks than as table joins.
+not_for:
+  - Computing part quantities per product or per batch (summing qty_per over BOM paths); use explode_bom.
+  - Deciding which part substitutes another; the graph only shows candidates and links.
+  - Reading or checking spec_text; it is left out of the graph on purpose.
+inputs: []
+outputs:
+  - name: graph
+    type: GraphFile
+    description: "nodes [{id, type, props}] and edges [{source, target, type, props}]. Node types: plant, line, product, assembly, part, family, supplier. Edge types: has_line (plant->line), runs (line->product), bom (product/assembly->assembly/part, props.qty_per as exact text), in_family (part->family), sibling_of (family->family, one edge per pair), supplied_by (part->supplier)."
+  - name: node_counts
+    type: dict[str, int]
+    description: Nodes per node type.
+  - name: edge_counts
+    type: dict[str, int]
+    description: Edges per edge type.
+  - name: summary
+    type: str
+data_needed:
+  - "clean.plants (plant_id)"
+  - "clean.lines (line_id, plant_id, batch_hours)"
+  - "clean.products (product_id, line_id, required_certifications as a list)"
+  - "clean.bom (parent_id, child_id, qty_per)"
+  - "clean.parts_catalogue (part_id, part_family, supplier_id, status, lead_time_days, unit_cost)"
+writes: []
+needs_approval: false
+use_case_types:
+  - process_optimization
+  - process_automation
+  - analytics_automation
+settings:
+  sibling_pairs:
+    default:
+    - [ball_bearing, roller_bearing]
+    - [hex_bolt, dowel_pin]
+    - [relay, contactor]
+    - [o_ring, quad_ring]
+    - [spur_gear, helical_gear]
+    - [capacitor, snubber_capacitor]
+    - [dc_motor, gear_motor]
+    description: Pairs of part families that are near relatives (same dimensions, rating kind and materials); each pair present in the data gets one sibling_of edge. A pair naming a family not in the data is skipped and recorded.
+  include_unused_parts:
+    default: true
+    description: Also add catalogue parts that no product uses (possible substitutes), with their family and supplier links.
