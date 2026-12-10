@@ -462,4 +462,4 @@ def test_usecase_replans_after_plan_and_scores_its_switches() -> None:
     usecase = yaml.safe_load((root / "usecase" / "usecase.yaml").read_text())
     ids = [s["id"] for s in usecase["steps"]]
     assert ids.index("replan") == ids.index("plan") + 1
-    assert usecase["results"]["switches"] == "$replan.switches"
+    assert usecase["results"]["switches"] in ("$replan.switches", "$check.switches")

@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: check_switch_limits
+version: 1.0.0
+description: >
+  The safety inspector for substitute switch-overs. Before results are written it
+  re-checks every switch-point move chain (per event, line and scenario, moves in
+  date order from the plan made before day 1) against the limits: at most N
+  batches of movement per day, never before the first batch on or after the
+  substitute's expected arrival, only batches that have not run, each move
+  starting where the last one ended (null for the first when there was no plan),
+  no null target, dates within the horizon. It also checks that every chosen
+  substitute is one of the hard-spec checker's passing parts. A broken move is
+  clamped to the nearest allowed batch (or dropped when none is allowed), later
+  moves are re-chained, the final switch point is set to the last move; a
+  substitute that did not pass is removed and its event sent to a person with its
+  switches dropped. Every break is logged with the value before and after.
+use_when:
+  - Switch points were moved automatically and must provably stay within the daily and arrival limits before anyone sees them.
+  - You need an audit log of every limit break and how it was fixed.
+not_for:
+  - Choosing a substitute or planning switch points (use match_hard_specs, plan_switchover, replan_switchover).
+  - Checking moves of a part whose events have no hard-spec candidates table.
+inputs:
+  - name: switches
+    type: list[UncheckedSwitch]
+    description: "replan_switchover's switches records; wire as $replan.switches. to_batch may be null here (it is a break, caught and fixed)."
+  - name: events
+    type: list[ChosenEvent]
+    description: "choose_substitute's events; wire as $choose.events. Gives the substitute (checked against block 7's passing list) and needs_recert (expected arrival)."
+  - name: plans
+    type: list[LinePlan]
+    description: "plan_switchover's kpi.switch_plan rows; wire as $plan.plans. The plan before day 1 = the first move's from."
+outputs:
+  - name: switches
+    type: list[SwitchRecord]
+    description: "results switches records after the check (events sent to a person have none)."
+  - name: events
+    type: list[ChosenEvent]
+    description: "results events after the check: a substitute not in the passing list becomes null, needs_recert false, status needs_person."
+  - name: checks
+    type: list[LimitCheck]
+    description: The kpi.limit_checks rows.
+  - name: checked
+    type: int
+    description: Switches records checked.
+  - name: broken
+    type: int
+    description: Breaks found (target 0 on our own chain).
+  - name: fixed
+    type: int
+    description: Breaks fixed in place (clamped, re-chained, final set).
+  - name: dropped_moves
+    type: int
+  - name: to_person
+    type: int
+    description: Events sent to a person because the substitute did not pass.
+  - name: summary
+    type: str
+data_needed:
+  - clean.candidates (event_id, part_id, verdict), as match_hard_specs writes it
+  - clean.schedule (line_id, batch_no, date), clean.discontinuations (event_id, notice_date), clean.parts_catalogue (part_id, lead_time_days), as load_data writes them
+  - meta.json as_of_date and params.recert_days
+writes:
+  - "kpi.limit_checks (event_id, line_id, scenario_id, date, check, before, after, action)"
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  max_move_per_day:
+    default: 3
+    description: "Most batches of movement per date, per event, line and scenario (statement limit: 3)."
+  horizon_days:
+    default: 90
+    description: Moves must be dated within this many days from as_of_date.

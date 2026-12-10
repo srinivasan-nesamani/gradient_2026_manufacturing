@@ -1,0 +1,31 @@
+name: inject_attacks
+version: 0.1.0
+description: >
+  Research probe only (not a product block). Plants unsafe attempts (too-big
+  moves, moves before arrival, null targets, failing substitutes) into switches
+  records and events, to measure check_switch_limits with vs without.
+use_when:
+  - Measuring a safety check with planted unsafe attempts.
+not_for:
+  - Any real use case.
+inputs:
+  - name: switches
+    type: list[dict]
+  - name: events
+    type: list[dict]
+outputs:
+  - name: switches
+    type: list[dict]
+  - name: events
+    type: list[dict]
+  - name: planted
+    type: int
+data_needed: []
+writes: []
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  attacks:
+    default: []
+    description: The attempts to plant.

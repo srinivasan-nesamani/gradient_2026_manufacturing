@@ -420,4 +420,8 @@ def test_usecase_runs_plan_after_the_approval_and_scores_its_switches() -> None:
         "where_used": "$where_used.events",
     }
     # scored directly, or after replan_switchover (block 10) re-plans them
-    assert usecase["results"]["switches"] in ("$plan.switches", "$replan.switches")
+    assert usecase["results"]["switches"] in (
+        "$plan.switches",
+        "$replan.switches",
+        "$check.switches",
+    )

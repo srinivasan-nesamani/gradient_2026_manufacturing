@@ -65,11 +65,17 @@ steps:
     block: replan_switchover
     inputs: {events: $choose.events, plans: $plan.plans, switches: $plan.switches}
 
+  # Stage 6: safety inspector: re-check every move chain and substitute; clamp,
+  # re-chain and log any break -> kpi.limit_checks; checked events and switches.
+  - id: check
+    block: check_switch_limits
+    inputs: {switches: $replan.switches, events: $choose.events, plans: $plan.plans}
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results:
-  events: $choose.events
-  switches: $replan.switches   # block 11 checks them later
+  events: $check.events
+  switches: $check.switches
 #  cases: $decide.cases          # each item: id fields + predicted fields + evidence
 # Each step is a block or an approval:
 #

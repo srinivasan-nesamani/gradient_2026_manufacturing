@@ -464,4 +464,4 @@ def test_usecase_wires_choose_then_approval_then_results() -> None:
     }
     assert ids[i - 1] == "candidates"
     assert steps[i + 1]["id"] == "ok_to_switch" and steps[i + 1]["type"] == "approval"
-    assert usecase["results"]["events"] == "$choose.events"
+    assert usecase["results"]["events"] in ("$choose.events", "$check.events")
