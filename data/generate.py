@@ -1463,8 +1463,10 @@ def simulate(
     for d in range(HORIZON):
         for e in events:
             if d == e.last_delivery:
-                for lid in e.lines:
-                    usable[(e.idx, lp[lid])] += ctx["stock_ev"][(e.idx, lp[lid])][
+                # statement: stock is per plant, shared by its lines, so the
+                # open order arrives once per plant (not once per affected line)
+                for plant in sorted({lp[lid] for lid in e.lines}):
+                    usable[(e.idx, plant)] += ctx["stock_ev"][(e.idx, plant)][
                         "on_order"
                     ]
         while i < len(todo) and todo[i][0] == d:
@@ -1501,6 +1503,35 @@ def simulate(
             else:
                 stopped[lid] += 1
     return {"stopped": stopped, "usable": usable, "switch": switch}
+
+
+def on_order_counted_once_per_plant() -> bool:
+    """Self-test of simulate() on a hand-made world (generated data never has two
+    affected lines of one event at one plant, so run_checks cannot see it there):
+    lines L1 and L2 at plant P1, 0 on hand, 30 on order arriving day 0, each line
+    needs 20 on day 1. Once per plant: L1 runs (30 -> 10), L2 stops. Once per
+    line would give 60 and both would run."""
+    part = Part(1, "f", {}, Decimal(0), Decimal(1), "mm", "steel", [])
+    ev = Event(0, "exact", set(), orig=part, last_delivery=0, lines=["L1", "L2"])
+    ctx = {
+        "line_plant": {"L1": "P1", "L2": "P1"},
+        "stock_ev": {
+            (0, "P1"): {
+                "on_hand": 0,
+                "on_order": 30,
+                "quality_hold_qty": 0,
+                "safety_stock": 0,
+            }
+        },
+        "batches": {
+            x: [{"day": 1, "batch_no": 1, "product": "PR", "qty": 20}]
+            for x in ("L1", "L2")
+        },
+        "scen": {0: {x: {1: ("1.000", "0.0000")} for x in ("L1", "L2")}},
+        "use": {"PR": {1: Decimal(1)}},
+    }
+    res = simulate(ctx, 0, "never", only=[ev])
+    return res["stopped"] == {"L1": 0, "L2": 1} and res["usable"] == {(0, "P1"): 10}
 
 
 def first_batch_on_or_after(ctx: dict[str, Any], lid: str, day: int) -> int:
@@ -1562,6 +1593,11 @@ def run_checks(ctx: dict[str, Any]) -> None:
     def check(ok: bool, msg: str) -> None:
         if not ok:
             errors.append(msg)
+
+    check(
+        on_order_counted_once_per_plant(),
+        "simulate: on_order must arrive once per plant, not once per affected line",
+    )
 
     # sizes and planted counts
     leaves = {c for (_, c) in ctx["edges"] if isinstance(c, int)}

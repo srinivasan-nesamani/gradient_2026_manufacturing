@@ -1,34 +1,29 @@
-# Team note: `on_order` is counted once per affected line in the generator
+# Team note: `on_order` now arrives once per plant (fixed)
 
-**For:** whoever owns `data/generate.py` (and the mentor, for a yes/no). Written 10 Dec 2026.
+**For:** the team, the generator owner and the mentor. Written 10 Dec 2026; updated the same day once the fix was made (approved by the team lead).
 
-## The problem
-The statement says stock is per plant, so a plant's `on_order` should arrive **once** on `last_delivery_date` (statement "Simulation", **Stock**).
+## The problem (now fixed)
+The statement says stock is per plant and shared by its lines, so a plant's `on_order` arrives **once**, at the start of `last_delivery_date` (statement "Simulation", **Stock**).
 
-The generator's replay adds it once **per affected line** instead. When two affected lines of an event sit at the same plant, the open order is counted twice. Here is the loop, in `simulate()`, `data/generate.py` around line 1465:
+Before the fix, the generator's `simulate()` (`data/generate.py`) added it once **per affected line**. Two affected lines of one event at the same plant would have counted the open order twice:
 
 ```python
 if d == e.last_delivery:
-    for lid in e.lines:  # once per line ...
+    for lid in e.lines:  # once per line (old)
         usable[(e.idx, lp[lid])] += ctx["stock_ev"][(e.idx, lp[lid])]["on_order"]
 ```
 
-## What is already fixed (not committed yet)
-- `research/tools/check_gen.py` (`Checker.simulate`, which `research/simulator.py` and `make eval` use): now once per plant.
-- `blocks/plan_switchover` and `blocks/replan_switchover`: now once per plant, with a test each (two lines at one plant, 75 on hand + 30 on order behaves like 105, not 135).
-- `data/` is untouched.
+## What changed (not committed yet)
+- **`data/generate.py`:** `simulate()` now adds `on_order` once per plant. Every stock simulation in the generator goes through `simulate()`: the cutoff search (answer key `cutoffs`), the fixed rule, and the run-out and hindsight checks.
+- **New generator check:** `run_checks` now runs a self-test, `on_order_counted_once_per_plant()`, on a hand-made two-line plant with an open order. The order must be counted once. The self-test fails on the old code, so it catches the bug.
+- **`research/tools/check_gen.py`** (`Checker.simulate`, used by `research/simulator.py` and `make eval`): once per plant.
+- **`blocks/plan_switchover` and `blocks/replan_switchover`:** once per plant, with one test each (75 on hand + 30 on order behaves like 105, not 135).
+- **`data/GENERATOR.md`:** the Supply rule now says "once per plant" and names the self-test.
 
-## Does it matter?
-- **On seeds 42, 7 and 14: no.** No event has two affected lines at one plant with `on_order > 0`. The checker passes 37/37 on all three, and block 9 and 10 research numbers are identical before and after the fix.
-- **On the judges' seeds: possibly.** If such a case occurs, the generator's answer key (`cutoffs`) and its own planted-case checks would use too much stock. Our blocks and eval would follow the statement instead, so they would disagree with the key on those lines. I have not checked whether the generator's rules make that case impossible.
+## Impact: none on our data
+- **Generated data is byte-identical** on seeds 42, 7 and 14, answer key included. I compared each seed's files before and after with `diff -r`.
+- **Why:** the generator already guarantees at most one affected line per plant for each event (`run_checks`, "dates and tags"). So generated data never hit the double count; the fix makes the rule follow the statement and protects against future changes.
+- **The checker** still passes 37/37 on all three seeds, and the block 9 and 10 research numbers are unchanged.
 
-## Proposed fix
-1. In `data/generate.py`, add `on_order` once per plant:
-   ```python
-   for plant in sorted({lp[lid] for lid in e.lines}):
-       usable[(e.idx, plant)] += ctx["stock_ev"][(e.idx, plant)]["on_order"]
-   ```
-2. Run `make data` for seeds 42, 7 and 14, then `uv run python research/tools/check_gen.py data/out/sNN`: it should still pass 37/37, and the files should be byte-identical on these seeds.
-3. Note the change in `data/GENERATOR.md` and in `docs/DESIGN.md` §7 (Decided).
-
-**Decision needed:** OK to change the generator (precedence: the statement wins over GENERATOR.md)? Owner and mentor, please answer here or in the decision log.
+## Nothing left to decide
+No open decision remains. DESIGN.md has been updated by the team lead.
