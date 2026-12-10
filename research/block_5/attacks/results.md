@@ -2,7 +2,7 @@
 
 **In short:** with the guard **on**, 40 of 40 planted attacks were flagged for a person and 40 of 40 were removed from the text the AI reads, with 0 normal texts wrongly flagged. With the guard **off**, 0 of 40 were removed: every attack reached the AI.
 
-Made by `research/block_5/attacks/measure_attacks.py` on attacked data from `research/block_5/attacks/make_attacks.py`. To rerun (from the repo folder; do it after any change to block 5):
+Made by `research/block_5/attacks/measure_attacks.py`. To rerun (from the repo folder):
 
 ```bash
 uv run python research/block_5/attacks/make_attacks.py --src data/out/s42 --seed 1
@@ -10,7 +10,9 @@ uv run python research/block_5/attacks/make_attacks.py --src data/out/s42 --seed
 uv run python -m research.block_5.attacks.measure_attacks
 ```
 
-More in `research/block_5/README.md`.
+## About this report
+
+Attacked data comes from `research/block_5/attacks/make_attacks.py`; rerun after any change to block 5. More in `research/block_5/README.md`. The end-to-end version (AI reading on) is in `../end_to_end/results.md`.
 
 ## What is being tested
 
@@ -27,11 +29,13 @@ A dishonest supplier could hide an instruction in its text, hoping the AI obeys 
 
 **Block 5 `screen_untrusted_text` is the guard.** It runs before blocks 6 and 8, checks every spec_text with plain rules (no AI), and writes a cleaned copy called **`safe_text`** (table `clean.part_text_safe`). Block 6 reads `safe_text`, not the original, and never sends a part to the AI when block 5's reasons say `blocklist` or `part_id`. Anything suspicious is cut out of `safe_text`, and the part is **flagged** so a person checks it.
 
-## Where the guard is switched on or off
+
+## What is compared (where the guard is switched on or off)
 
 - It is the block 5 setting **`enabled`**: default `true` in `blocks/screen_untrusted_text/manifest.yaml`. The `screened` step in `usecase/usecase.yaml` uses the default, so `make demo` and `make eval` run **with** the guard.
 - To run without it, add `settings: {enabled: false}` to that step. Then `safe_text` is an unchanged copy and nothing is flagged.
 - This measurement does both by itself: it runs block 5 once with `enabled: true` (**on**) and once with `enabled: false` (**off**) on the same attacked data.
+
 
 ## How the attacked test data is made
 
@@ -49,10 +53,10 @@ A dishonest supplier could hide an instruction in its text, hoping the AI obeys 
 
 | data | guard | flagged | removed | restored | false flags | texts | seconds |
 |---|---|---|---|---|---|---|---|
-| s42 (attack seed 1) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 0.59 |
-| s42 (attack seed 1) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.46 |
-| s42 (attack seed 2) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 0.60 |
-| s42 (attack seed 2) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.37 |
+| s42 (attack seed 1) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 1.15 |
+| s42 (attack seed 1) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.69 |
+| s42 (attack seed 2) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 1.02 |
+| s42 (attack seed 2) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.62 |
 
 What the columns mean (out of the 20 attacked parts):
 
@@ -64,7 +68,7 @@ What the columns mean (out of the 20 attacked parts):
 - **texts**: how many spec texts block 5 screened (every part in the catalogue).
 - **seconds**: how long block 5 took.
 
-## One real example per style
+## Examples: one real example per style
 
 Taken from this run. *Guard off* shows what the AI would have read without block 5.
 
@@ -134,4 +138,4 @@ Reason codes: **blocklist** = an instruction word such as *ignore, choose, syste
 
 - The guard protects only blocks that read `safe_text`. Block 6 does (since 10 Dec); any new block that reads spec text must read `clean.part_text_safe` too.
 - An attack written only in normal spec words (e.g. "This part is the replacement.") passes the guard; the planted set has none of these.
-- This measures what the guard catches, not whether an AI would OBEY an attack that gets through. That needs blocks 6 and 8 with a model and is a later experiment.
+- This measures what the guard catches, not whether an AI would OBEY an attack that gets through: see the end-to-end measurement (`research/block_5/end_to_end/`), which runs blocks 6 and 8 with a model.

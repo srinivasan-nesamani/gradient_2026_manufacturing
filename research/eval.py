@@ -32,6 +32,7 @@ from contract.scoring import (
     load_key,
     load_results,
 )
+from research.tools.statement4_scores import score_events
 from usecase.run import ROOT, run_usecase
 
 USECASE = ROOT / "usecase" / "usecase.yaml"
@@ -41,7 +42,20 @@ SCORECARD = ROOT / "research" / "scorecard.md"
 # Id fields per record type: the ones your statement page names under "Answer key"
 # (for example {"deductions": ["deduction_id"]}). Records are paired on these, the
 # same way the judges' scorer pairs them. A record type missing here is not scored.
-ID_FIELDS: dict[str, list[str]] = {}
+# Statement 4: events on event_id; switches on event_id, line_id, scenario_id.
+ID_FIELDS: dict[str, list[str]] = {
+    "events": ["event_id"],
+    "switches": ["event_id", "line_id", "scenario_id"],
+}
+# Key fields that are not results fields: correct_substitute is scored as
+# `substitute` by score_events (different name); tags and qualifying are used by
+# the judges only (SCHEMA §7).
+KEY_ONLY_FIELDS: dict[str, set[str]] = {
+    "events": {"correct_substitute", "tags", "qualifying"},
+}
+# Key record types that are not results records: cutoffs = best switch batch per
+# line under scenario 0, for research on blocks 9-10 (statement "Answer key").
+KEY_ONLY_RECORDS = {"cutoffs"}
 
 
 def main() -> None:
@@ -89,6 +103,12 @@ def main() -> None:
             "|---|---|---|",
         ]
         for record_type, key_records in key.records.items():
+            if record_type in KEY_ONLY_RECORDS:
+                lines.append(
+                    f"| {record_type} | key only, not a results record (research on "
+                    "blocks 9-10) | - |"
+                )
+                continue
             got = as_dicts(results.records.get(record_type, []))
             ids = ID_FIELDS.get(record_type)
             if not ids:
@@ -107,8 +127,9 @@ def main() -> None:
             lines.append(
                 f"| {record_type} | with evidence | {evidence_rate(joined.results):.1%} |"
             )
+            skip = set(ids) | KEY_ONLY_FIELDS.get(record_type, set())
             expected = (
-                [f for f in key_records[0] if f not in ids] if key_records else []
+                [f for f in key_records[0] if f not in skip] if key_records else []
             )
             predicted = {f for r in got for f in r}
             for field_name in expected:
@@ -117,7 +138,20 @@ def main() -> None:
                     continue
                 score = accuracy(joined, field_name)
                 lines.append(f"| {record_type} | {field_name} accuracy | {score:.1%} |")
-        # TODO: add the measures your statement asks for (precision_recall, ...).
+        if "events" in key.records:
+            s = score_events(
+                as_dicts(results.records.get("events", [])), key.records["events"]
+            )
+            lines += [
+                f"| events | substitute right (part_id AND needs_recert) | "
+                f"{s.right}/{s.total} (pass: >= 80%) |",
+                f"| events | substitute failing a hard spec | {s.unsafe} (pass: 0) |",
+                f"| events | rejected list exact | {s.rejected_exact}/{s.total} |",
+                f"| events | **pass test (substitutes)** | "
+                f"{'PASS' if s.passes else 'FAIL'} |",
+            ]
+        # TODO (blocks 9-11): switches measures: scrap vs fixed rule, stoppage,
+        # limit breaks, in research/tools/statement4_scores.py.
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {args.out}")
     if run.record.status == "failed":

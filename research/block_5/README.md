@@ -26,6 +26,20 @@ so Python finds the blocks. Takes a few seconds. Same seeds give the same files.
 
 Rerun steps 1 and 2 after any change to block 5, then commit the new `results.md`.
 
+## End to end: with a model reading (costs money)
+
+`attacks/` measures what the guard catches (rules only, free). `end_to_end/` runs the
+whole chain on the same attacked copies with block 6's AI reader and block 8's agent
+on, guard on vs off, and counts what an attack DOES: reaches the model, is quoted as
+evidence, is shown to the agent, or makes an attacked part a wrong substitute.
+
+```bash
+# after steps 0-1 above; needs MODEL_PROVIDER in .env (about $1.5 per run, 4 runs)
+uv run --env-file .env python -m research.block_5.end_to_end.measure_end_to_end
+```
+
+Writes [end_to_end/results.md](end_to_end/results.md).
+
 ## Files
 
 | File | What it is | In git? |
@@ -35,6 +49,8 @@ Rerun steps 1 and 2 after any change to block 5, then commit the new `results.md
 | `attacks/planted/<name>.json` | which attacks were planted where (made by step 1) | yes |
 | `attacks/results.md` | the numbers, explained, with one real example per attack style (made by step 2) | yes |
 | `attacks/data/<name>/` | the attacked data copies (made by step 1) | no: recreate with the seed |
+| `end_to_end/measure_end_to_end.py` | whole chain with a model, guard on vs off | yes |
+| `end_to_end/results.md` | its numbers (made by the end-to-end run) | yes |
 
 ## Watch the block's own tests
 
