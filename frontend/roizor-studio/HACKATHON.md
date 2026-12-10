@@ -71,6 +71,31 @@ Every page has an **Assistant** (the sparkle button at the top right). Ask it in
 
 It suggests changes as buttons. It never changes your flow on its own, and ⌘Z undoes anything you apply. The Assistant runs in your browser and works from the flow on screen, not from an AI model.
 
+## Statement 4 (Manufacturing): this team's workspace
+
+The Studio is set up as a **Manufacturing** workspace for statement 4, "Switch to a substitute part without scrap or stoppage".
+
+- **Skip – open the sample use case** opens the ECO flow: a Process Optimization use case whose canvas stages are **Sense → Choose → Approve → Tune & act**. Its steps are the team's blocks (`load_data`, `explode_bom`, `build_plant_graph`, `trace_where_used`, `read_spec_text`, `match_hard_specs`, `choose_substitute`, the engineer's approval, `plan_switchover`, `replan_switchover`, `check_switch_limits`, `draft_change_notice`, `draft_purchase_order`, then the outbox). The same flow is the **Discontinued part: substitute & switchover** template.
+- **Business areas:** Engineering change, Production planning, Procurement, Quality, Sales & service (retrofit and quotes, the optional extensions), Maintenance and Finance. Their subject areas list the statement's tables (`bom`, `parts_catalogue`, `stock`, `schedule`, `scenarios`…) and KPIs (scrap value, stoppage hours, zero-stoppage pairs, moves within limits).
+- **Switchover** (a mode next to Design, for Engineering change and Production planning use cases) shows the loop on one page: the pass test; the 10 events with their tagged cases; each event's where-used, ranked shortlist and rejected near-misses with the spec they fail; the engineer's one-time approval; each line's switch plan replayed batch by batch on a scenario under the fixed rule, optimise-once or re-plan-daily policy; the move log checked against the limits, with rollback; the research comparison; and what goes to the outbox. **Export results.json** downloads the sample in the `events` and `switches` record shape.
+- The events are sample data (`src/data/eco-mock.ts`), and the batch-by-batch replay is a front-end copy of the simulation rules (`src/lib/switchSim.ts`). The judges replay `research/results.json` with their own simulator.
+
+### Connected to the team's blocks (Studio API)
+
+`demo/api` is a small FastAPI server that connects the Studio to `usecase/usecase.yaml`. Run each command in its own terminal, from the repo root:
+
+```bash
+make studio-api   # 127.0.0.1:8000 – needs `uv sync --all-extras` (or make setup) once
+make studio-web   # http://localhost:5173 – forwards /api to the API
+```
+
+- **Ready blocks** are the ones `usecase.yaml` runs (now `load_data`, `explode_bom`, `trace_where_used`). On the canvas they read "in usecase.yaml" and have a purple edge. Their settings and details come from their `manifest.yaml`.
+- **Test run** runs `usecase.yaml` for real, as a dry run. Each ready step shows its real status and time. Steps whose block isn't in `usecase.yaml` yet are skipped and say so. A setting you change on a ready step is sent as an override for that run only; `usecase.yaml` itself isn't changed.
+- **Switchover → From usecase.yaml** shows the real output: clean tables, BOM figures and every event from `trace_where_used`. **Runs → Run records** lists `runs/*.json`.
+- **When a block is ready:** add it to `usecase.yaml`, restart the API, and reload the Studio. It needs no frontend change if its card already exists in `taxonomy.ts`.
+- **Without the API:** the top bar says "API offline · sample data", and the Studio works on sample data as before.
+- **Safety:** the API only does dry runs, never reads `_key/`, and listens on 127.0.0.1 only. Its tests run with `make studio-test`.
+
 ## Adding your own blocks (optional)
 
 To see your team's blocks in the Studio, add them as a subject area's blocks in `src/data/taxonomy.ts`. To add a new block type with its own settings, use `blockTypes` in `src/data/studio-mock.ts`. The **Adding a block type** section of the README explains how.

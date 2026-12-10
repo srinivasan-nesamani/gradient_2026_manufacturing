@@ -4,6 +4,10 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // The Studio API (demo/api, `make studio-api`): /api goes to it, so the browser never makes a cross-origin call
+  server: {
+    proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: false } },
+  },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

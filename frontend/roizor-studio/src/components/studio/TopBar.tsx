@@ -5,6 +5,7 @@
  *   Runs – every test, sandbox and live run · Manage – its lifecycle (draft, sandbox, live), readiness and settings.
  * Notifications, light/dark and the account live at the bottom of the icon rail.
  */
+import { useBackend } from "@/lib/api";
 import { useState, type ReactNode } from "react";
 import { SparklesIcon, AlertIcon, LinkIcon, PencilIcon, CheckIcon } from "@/lib/icons";
 
@@ -24,7 +25,10 @@ import { kindOf } from "@/data/taxonomy";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 
-export type Mode = "design" | "report" | "runs" | "manage";
+export type Mode = "design" | "switchover" | "report" | "runs" | "manage";
+
+/** The Switchover page belongs to statement 4: a use case owned by Engineering change or Production planning */
+export const hasSwitchover = (area: string | null | undefined) => area === "engineering-change" || area === "production-planning";
 
 export { blockersOf, type Blocker } from "@/lib/lifecycle";
 
@@ -183,6 +187,20 @@ export type TopBarProps = {
   onAssistant: () => void;
 };
 
+/** Whether the Studio API (demo/api) answered: with it, a test run runs usecase.yaml for real */
+function BackendBadge() {
+  const b = useBackend();
+  if (b.state === "checking") return null;
+  const ready = Object.keys(b.blocks);
+  return b.state === "up" ? (
+    <Badge tone="purple" dot title={`Studio API connected · usecase.yaml runs ${ready.join(", ")} · test runs are real dry runs`}>
+      {`API · ${ready.length} block${ready.length === 1 ? "" : "s"} ready`}
+    </Badge>
+  ) : (
+    <Badge title={`The Studio API isn't running (${b.error ?? "no answer"}). Start it with: make studio-api. Until then the Studio uses sample data.`}>API offline · sample data</Badge>
+  );
+}
+
 export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec, stage, onGoLive, onShowStep, assistantOpen, onAssistant }: TopBarProps) {
   const blockers = blockersOf(graph, owner, spec);
   const live = stage === "live";
@@ -196,6 +214,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
         <Separator orientation="vertical" className="app-header__sep" />
         <UseCaseName title={title} onRename={onRename} />
         <Badge tone={live ? "success" : stage === "sandbox" ? "info" : "neutral"} dot>{`${stageLabel[stage]}${live && spec.paused ? " · paused" : ""} · v1`}</Badge>
+        <BackendBadge />
       </div>
 
       <SegmentedControl<Mode>
@@ -206,6 +225,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
         onChange={onModeChange}
         options={[
           { value: "design", label: "Design" },
+          ...(hasSwitchover(spec.area) ? [{ value: "switchover" as const, label: "Switchover" }] : []),
           { value: "report", label: "Report" },
           { value: "runs", label: "Runs" },
           { value: "manage", label: "Manage" },

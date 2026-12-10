@@ -42,7 +42,8 @@ const fmtOf = (k: KpiFigure) => (v: number) => {
   const sample = k.value;
   if (sample.endsWith("pts")) return `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} pts`;
   if (sample.endsWith("%")) return `${v.toFixed(1)}%`;
-  if (sample.startsWith("£")) return v >= 1e6 ? `£${(v / 1e6).toFixed(2)}M` : `£${(v / 1e3).toFixed(1)}K`;
+  if (sample.endsWith(" h")) return `${v.toFixed(1)} h`;
+  if (sample.startsWith("$")) return v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : `$${v.toFixed(2)}`;
   if (sample.endsWith("×")) return `${v.toFixed(2)}×`;
   return v.toFixed(1);
 };

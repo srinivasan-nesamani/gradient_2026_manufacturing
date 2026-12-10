@@ -139,7 +139,7 @@ export const initialGraph: Graph = {
   nodes: steps.map((s) => ({
     id: s.id,
     type: s.type,
-    title: blockTypes[s.type].title,
+    title: s.title ?? blockTypes[s.type].title,
     description: s.description ?? blockTypes[s.type].description,
     x: s.column * COL_W,
     y: s.y,

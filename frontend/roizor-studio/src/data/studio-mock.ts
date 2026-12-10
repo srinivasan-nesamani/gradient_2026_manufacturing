@@ -22,7 +22,7 @@ import {
   UserCheckIcon,
   InboxIcon,
 } from "@/lib/icons";
-import { allSubjectAreas, subjectBlockKinds, type SubjectArea, type SubjectBlock, type SubjectBlockType } from "./taxonomy";
+import { allSubjectAreas, ecoTemplate, subjectBlockKinds, type SubjectArea, type SubjectBlock, type SubjectBlockType } from "./taxonomy";
 import type { IconData } from "@/lib/icons";
 import type { Notice } from "@/components/ui/notification-stack";
 
@@ -43,7 +43,8 @@ export type BlockType = {
   fields: FieldDef[];
 };
 
-const scheduleOptions = ["Every Monday, 07:00", "Every weekday, 07:00", "First of the month, 07:00", "On demand"];
+const audiences = ["Production planners", "Engineering change coordinator", "Quality engineers", "Account managers", "Plant leadership"];
+const scheduleOptions = ["On each discontinuation notice", "Every day, 06:00", "Every weekday, 07:00", "Every Monday, 07:00", "First of the month, 07:00", "On demand"];
 
 export const blockTypes: Record<string, BlockType> = {
   /* Trigger */
@@ -74,7 +75,7 @@ export const blockTypes: Record<string, BlockType> = {
     title: "Browse existing data",
     description: "Tables already in ROIzor",
     icon: DatabaseIcon,
-    fields: [{ key: "table", label: "Table", type: "select", options: [...new Set(["sales_daily", "margin_by_category", "channel_spend", ...allSubjectAreas.flatMap((a) => a.goldTables)])], required: true, placeholder: "Choose a table" }],
+    fields: [{ key: "table", label: "Table", type: "select", options: [...new Set(allSubjectAreas.flatMap((a) => a.goldTables))], required: true, placeholder: "Choose a table" }],
   },
   "read-kpis": {
     type: "read-kpis",
@@ -109,7 +110,7 @@ export const blockTypes: Record<string, BlockType> = {
     type: "breakdown",
     kind: "automated",
     title: "Computes the breakdown",
-    description: "By site and device",
+    description: "By plant and line",
     icon: TableIcon,
     fields: [{ key: "by", label: "Break down by", type: "tags", placeholder: "Add a dimension", hint: "Press Enter after each one." }],
   },
@@ -125,9 +126,9 @@ export const blockTypes: Record<string, BlockType> = {
     type: "aggregate",
     kind: "automated",
     title: "Aggregate",
-    description: "Totals by store or week",
+    description: "Totals by plant, line or week",
     icon: SigmaIcon,
-    fields: [{ key: "grain", label: "Total by", type: "select", options: ["Store", "Week", "Store and week"], required: true, placeholder: "Choose a grain" }],
+    fields: [{ key: "grain", label: "Total by", type: "select", options: ["Plant", "Line", "Week", "Plant × part"], required: true, placeholder: "Choose a grain" }],
   },
   join: {
     type: "join",
@@ -135,7 +136,7 @@ export const blockTypes: Record<string, BlockType> = {
     title: "Join sources",
     description: "Link tables on a key",
     icon: GitMergeIcon,
-    fields: [{ key: "key", label: "Join key", type: "text", required: true, placeholder: "store_id" }],
+    fields: [{ key: "key", label: "Join key", type: "text", required: true, placeholder: "part_id" }],
   },
 
   /* AI */
@@ -146,7 +147,7 @@ export const blockTypes: Record<string, BlockType> = {
     description: "What moved and why. Never decides.",
     icon: SparklesIcon,
     fields: [
-      { key: "audience", label: "Written for", type: "select", options: ["Finance team", "Leadership", "Store managers"] },
+      { key: "audience", label: "Written for", type: "select", options: audiences },
       { key: "length", label: "Length", type: "number", unit: "words", min: 50, max: 600, step: 50, hint: "The AI explains; it never decides or changes data." },
     ],
   },
@@ -250,7 +251,7 @@ blockTypes.outbox = {
   description: "Dry run first; nothing is written without approval",
   icon: InboxIcon,
   fields: [
-    { key: "target", label: "Target system", type: "select", options: ["Outbox", "ERP", "Pricing engine"], required: true, placeholder: "Choose a system" },
+    { key: "target", label: "Target system", type: "select", options: ["Outbox", "ERP", "MES"], required: true, placeholder: "Choose a system" },
     { key: "dryRun", label: "Mode", type: "select", options: ["Dry run first", "Write for real"] },
   ],
 };
@@ -271,13 +272,13 @@ function subjectFields(b: SubjectBlock, area: SubjectArea): FieldDef[] {
     case "read":
       return [{ key: "table", label: "Table", type: "select", options: area.goldTables, required: true, placeholder: "Choose a table" }];
     case "aggregate":
-      return [{ key: "grain", label: "Total by", type: "select", options: ["Store", "Week", "Store and week", "Product × store"], required: true, placeholder: "Choose a grain" }];
+      return [{ key: "grain", label: "Total by", type: "select", options: ["Plant", "Line", "Week", "Plant × part"], required: true, placeholder: "Choose a grain" }];
     case "compare":
       return [{ key: "baseline", label: "Compare with", type: "select", options: ["Plan", "Last year", "Period before", "Control group"], required: true, placeholder: "Choose a baseline" }];
     case "check":
       return [{ key: "limit", label: "Flag when over", type: "number", min: 0, max: 100, step: 1, hint: "The limit this check holds every row to." }];
     case "ai":
-      return [{ key: "audience", label: "Written for", type: "select", options: ["Finance team", "Leadership", "Store managers"], hint: "It recommends and explains; it never writes." }];
+      return [{ key: "audience", label: "Written for", type: "select", options: audiences, hint: "It recommends and explains; it never writes." }];
     case "approval":
       return [{ key: "approver", label: "Approver", type: "text", required: true, placeholder: "Name or role" }];
     case "deliver":
@@ -287,7 +288,7 @@ function subjectFields(b: SubjectBlock, area: SubjectArea): FieldDef[] {
 
 for (const area of allSubjectAreas)
   for (const b of area.blocks)
-    blockTypes[b.id] = { type: b.id, kind: subjectBlockKinds[b.type], title: b.name, description: b.description, icon: subjectIcon[b.type], fields: subjectFields(b, area) };
+    blockTypes[b.id] = { type: b.id, kind: subjectBlockKinds[b.type], title: b.name, description: b.description, icon: subjectIcon[b.type], fields: b.fields ?? subjectFields(b, area) };
 
 export type PaletteGroup = { id: string; title: string; types: string[] };
 
@@ -333,46 +334,15 @@ export type Graph = { nodes: FlowNode[]; edges: FlowEdge[] };
 export const stages = ["Intake", "Understand", "Check", "Report"] as const;
 
 /** A step as the use case opens: its block type, its column and its height on the canvas, and its settings */
-export type MockStep = { id: string; type: string; column: number; y: number; config?: Record<string, ConfigValue>; description?: string };
+export type MockStep = { id: string; type: string; column: number; y: number; config?: Record<string, ConfigValue>; title?: string; description?: string };
 
-const step = (id: string, type: string, column: number, y: number, config: Record<string, ConfigValue> = {}, description?: string): MockStep => ({
-  id,
-  type,
-  column,
-  y,
-  config,
-  description,
-});
+/** The sample use case opens with statement 4's flow: the ECO template (src/data/taxonomy.ts) */
+export const steps: MockStep[] = ecoTemplate.steps.map((s) => ({ ...s }));
 
-export const steps: MockStep[] = [
-  step("trigger", "trigger", 0, 40),
-  step("runs", "schedule", 1, 40, { mode: "Unattended" }),
-  step("reads", "read-kpis", 1, 260, { kpis: ["abb__k03", "abb__k04"], window: "Last 13 weeks" }),
-  step("breakdown", "breakdown", 2, 40, { by: ["category", "channel"] }),
-  step("compares", "compare", 2, 260),
-  step("explains", "explain", 2, 480, { audience: "Finance team", length: 200 }),
-  step("narrative", "check-narrative", 3, 40, { tolerance: 0.5 }),
-  step("exception", "exception", 3, 280),
-  step("provenance", "provenance", 4, 40),
-  step("renders", "render", 4, 260, { format: "PDF and dashboard" }),
-  step("delivers", "deliver", 4, 480, {}, "Email to the Finance team"),
-];
-
-export const connections: FlowEdge[] = [
-    { id: "e1", from: "trigger", to: "runs", port: "out" },
-    { id: "e2", from: "runs", to: "reads", port: "out" },
-    { id: "e3", from: "reads", to: "breakdown", port: "out" },
-    { id: "e4", from: "breakdown", to: "compares", port: "out" },
-    { id: "e5", from: "compares", to: "explains", port: "out" },
-    { id: "e6", from: "explains", to: "narrative", port: "out" },
-    { id: "e7", from: "narrative", to: "exception", port: "fail" },
-    { id: "e8", from: "narrative", to: "provenance", port: "out" },
-    { id: "e9", from: "provenance", to: "renders", port: "out" },
-    { id: "e10", from: "renders", to: "delivers", port: "out" },
-];
+export const connections: FlowEdge[] = ecoTemplate.edges.map(([from, to, port], i) => ({ id: `e${i + 1}`, from, to, port: port ?? "out" }));
 
 /** The step that's selected when the Studio opens */
-export const initialSelection = "trigger";
+export const initialSelection = "agent";
 
 /** What each block hands to the next step in an example run (field: [type, example value]) */
 export const outputExamples: Record<string, Record<string, [string, unknown]>> = {
@@ -396,20 +366,35 @@ export const outputExamples: Record<string, Record<string, [string, unknown]>> =
   render: { report_url: ["string", "https://studio.roizor.com/r/weekly-margin"], format: ["string", "PDF and dashboard"] },
   deliver: { sent_to: ["array<string>", ["finance@company.com"]], sent: ["boolean", true] },
   flag: { channel: ["string", "Email"], sent: ["boolean", true] },
-  dashboard: { url: ["string", "https://studio.roizor.com/d/weekly-margin"] },
+  dashboard: { url: ["string", "https://studio.roizor.com/d/switchover-risk"] },
+  outbox: { written: ["array<string>", ["outbox/ECO-03/change_notice_L07.md", "outbox/ECO-03/po_P-1187.md"]], dry_run: ["boolean", true] },
+  /* Statement 4's blocks */
+  load_data: { tables: ["array<string>", ["clean.bom", "clean.stock", "clean.schedule", "clean.scenarios"]], rows: ["number", 182400] },
+  explode_bom: { part_use: ["array<use>", [{ product_id: "PR-012", part_id: "P-0421", use_per_unit: 6, depth: 3 }]] },
+  build_plant_graph: { nodes: ["number", 1284], edges: ["number", 2310] },
+  trace_where_used: { event_id: ["string", "EV-03"], products: ["array<string>", ["PR-012", "PR-027"]], lines: ["array<string>", ["L02", "L07"]], batches: ["number", 41] },
+  read_spec_text: { parsed: ["number", 1500], free_form: ["number", 162], repaired: ["number", 4], low_confidence: ["number", 7] },
+  match_hard_specs: { qualifying: ["array<string>", ["P-1187", "P-0952"]], rejected: ["array<reject>", [{ part_id: "P-1203", failed_spec: "rating" }, { part_id: "P-0866", failed_spec: "material" }]] },
+  choose_substitute: { substitute: ["string", "P-1187"], needs_recert: ["boolean", false], reasons: ["array<string>", ["Lowest unit_cost among qualifying parts (12.40)", "Lead time 21 days"]], agent_steps: ["number", 5] },
+  substitute_approval: { approved_by: ["string", "Engineering change coordinator"], approved: ["boolean", true] },
+  plan_switchover: { switches: ["array<switch>", [{ line_id: "L07", switch_batch_no: 34 }, { line_id: "L02", switch_batch_no: 29 }]] },
+  replan_switchover: { policy: ["string", "replan_daily"], moves: ["array<move>", [{ date: "2026-12-18", from_batch: 34, to_batch: 36 }]] },
+  check_switch_limits: { passed: ["boolean", true], violations: ["array<string>", []], rolled_back: ["number", 0] },
+  draft_change_notice: { notices: ["number", 2], to: ["array<string>", ["L02", "L07"]] },
+  draft_purchase_order: { part_id: ["string", "P-1187"], qty: ["number", 4200], supplier_id: ["string", "S-14"] },
 };
 
 /* ---------- The use case ---------- */
 
 export const useCase = {
-  title: "Weekly gross margin report",
-  goal: "Every Monday, explain gross margin by category and channel against plan and last year, for the Finance team.",
+  title: "Discontinued part: substitute & switchover",
+  goal: "When a supplier discontinues a part, choose a substitute an engineer approves, and switch every affected line at the batch that uses up the old stock – no scrap, no stoppage.",
   owner: "",
 };
 
 export const kpis = [
-  { id: "abb__k03_gross_margin_pct_weekly", title: "Gross margin % · by category · weekly" },
-  { id: "abb__k04_margin_vs_plan_weekly", title: "Margin vs plan · by channel · weekly" },
+  { id: "abb__scrap_value", title: "Scrap value · by plant · per event" },
+  { id: "abb__stoppage_hours", title: "Stoppage hours · by line · per scenario" },
 ];
 
 /* ---------- The person and their notifications ---------- */
@@ -420,25 +405,24 @@ export const user = { name: "Priya Sharma", email: "priya.sharma@roizor.com" };
 /** Sample notices for the bell */
 export const notices: Notice[] = [
   {
-    id: "kpi",
-    badge: "KPI",
-    title: "2 KPIs moved to gold",
-    text: "Gross margin % and margin vs plan passed review and can be used in live flows.",
+    id: "eco",
+    badge: "ECO",
+    title: "EV-03: supplier discontinues P-0421",
+    text: "2 lines at 2 plants use it. A substitute shortlist is waiting for the engineer's approval.",
     pattern: "grid",
   },
   {
-    id: "spec",
-    badge: "Spec",
-    title: "Spec 3 of 6 is waiting",
-    text: "Add an owner to this use case before it can go live.",
+    id: "move",
+    badge: "Move",
+    title: "Switch point moved on L07",
+    text: "Batch 34 → 36 after higher use on 17 Dec; within the 3-batch daily limit, and it can be rolled back.",
     pattern: "orbit",
   },
   {
     id: "run",
-    badge: "Run",
-    title: "Weekly margin report ran",
-    text: "Last Monday's run finished in 42 seconds. Every figure in the narrative was checked.",
+    badge: "Eval",
+    title: "Last eval passed every line",
+    text: "9 of 10 substitutes right, scrap 18% of the fixed rule's, zero stoppage in 96% of scenario × line pairs.",
     pattern: "rays",
   },
 ];
-

@@ -25,6 +25,7 @@ import { fmtMs, type TestRun } from "@/lib/useTestRuns";
 import { Insight, SectionLabel, StatTabs, TileIcon, TrendChart, tabIdOf } from "./Dashboard";
 import { Icon } from "./Icon";
 import { RunRow } from "./RunPanel";
+import { RunRecords } from "./RunRecords";
 
 type Tab = "test" | "sandbox" | "live";
 
@@ -145,7 +146,7 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
         <Card className="report__trend" id={panelId} role="tabpanel" aria-labelledby={tabIdOf(panelId, tab)}>
           {tab === "test" && (
             <>
-              <CardHeader icon={<TileIcon icon={FlaskIcon} active />} title="Test runs" description="Started from Design or here. Each walks the flow step by step on the sample payload." titleAs="h2" />
+              <CardHeader icon={<TileIcon icon={FlaskIcon} active />} title="Test runs" description="Started from Design or here. With the Studio API up, each runs usecase.yaml for real (a dry run); otherwise it walks the flow on the sample payload." titleAs="h2" />
               <CardContent className="report__trend-body">
                 {finished.length > 0 && (
                   <>
@@ -291,6 +292,8 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
             )}
           </section>
         )}
+
+        <RunRecords refresh={runs.length} />
       </div>
     </ScrollArea>
   );

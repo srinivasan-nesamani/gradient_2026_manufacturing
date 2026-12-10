@@ -5,6 +5,19 @@
  */
 import {
   Activity,
+  Factory,
+  Cog,
+  Wrench,
+  Boxes,
+  Network,
+  Replace,
+  Layers,
+  ScanSearch,
+  CalendarClock,
+  ShieldAlert,
+  RotateCcw,
+  FileCog,
+  Ruler,
   Megaphone,
   MousePointerClick,
   Users,
@@ -102,6 +115,19 @@ const lu = (node: IconNode): IconData =>
   node.map(([tag, attrs]) => [tag, { ...(attrs as Record<string, string | number>), fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }] as const);
 
 export const ActivityIcon = lu(Activity);
+export const FactoryIcon = lu(Factory);
+export const CogIcon = lu(Cog);
+export const WrenchIcon = lu(Wrench);
+export const BoxesIcon = lu(Boxes);
+export const NetworkIcon = lu(Network);
+export const ReplaceIcon = lu(Replace);
+export const LayersIcon = lu(Layers);
+export const ScanSearchIcon = lu(ScanSearch);
+export const CalendarClockIcon = lu(CalendarClock);
+export const ShieldAlertIcon = lu(ShieldAlert);
+export const RotateCcwIcon = lu(RotateCcw);
+export const FileCogIcon = lu(FileCog);
+export const RulerIcon = lu(Ruler);
 export const PanelLeftCloseIcon = lu(PanelLeftClose);
 export const PanelLeftOpenIcon = lu(PanelLeftOpen);
 export const MegaphoneIcon = lu(Megaphone);

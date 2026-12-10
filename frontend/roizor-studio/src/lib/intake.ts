@@ -62,7 +62,7 @@ const has = (q: string, re: RegExp) => re.test(q);
 /** Reads a description into a kind, a business area and field values. Whatever it can't tell stays for you */
 export function draftFromText(text: string): { kind: KindId; area: string | null; values: Record<string, IntakeValue>; found: string[] } {
   const q = text.toLowerCase();
-  const kind: KindId = has(q, /\b(optimi[sz]e|tune|tuning|towards? (a |the )?target|lift|maximi[sz]e|minimi[sz]e)\b/)
+  const kind: KindId = has(q, /\b(optimi[sz]e|tune|tuning|towards? (a |the )?target|lift|maximi[sz]e|minimi[sz]e|switch(-?over)?|substitute|scrap|stoppage)\b/)
     ? "process-optimization"
     : has(q, /\b(automatically|re-?order|execute|update the|apply the|set the price|unattended)\b/)
       ? "process-automation"
@@ -70,14 +70,13 @@ export function draftFromText(text: string): { kind: KindId; area: string | null
         ? "decision"
         : "analytics";
   const area =
-    (has(q, /\b(campaign|roas|cac|ad spend|marketing|email|open rate|bounce|traffic|loyalty|social|promo)/) && "marketing") ||
-    (has(q, /\b(stock|sell-?through|cover|transfer|markdown|merchandis|assortment)/) && "merchandising") ||
-    (has(q, /\b(margin|p&l|finance|revenue|payment|budget variance)/) && "finance") ||
-    (has(q, /\b(inventory|supply|replenish|re-?order|warehouse)/) && "inventory") ||
-    (has(q, /\b(price|pricing)/) && "pricing") ||
-    (has(q, /\b(store ops|footfall|staffing|shift)/) && "stores") ||
-    (has(q, /\b(e-?commerce|online|checkout|cart)/) && "ecommerce") ||
-    (has(q, /\b(workforce|hr|headcount|rota)/) && "workforce") ||
+    (has(q, /\b(discontinu|substitute|bom|bill of materials|eco\b|engineering change|spec)/) && "engineering-change") ||
+    (has(q, /\b(schedule|batch|switch|line|plant|scrap|stoppage|stock|production)/) && "production-planning") ||
+    (has(q, /\b(supplier|purchase order|rfq|request for quote|buyer)/) && "procurement") ||
+    (has(q, /\b(certif|quality|defect|hold)/) && "quality") ||
+    (has(q, /\b(retrofit|installed base|custom quote|customer)/) && "sales-service") ||
+    (has(q, /\b(maintenance|downtime|machine)/) && "maintenance") ||
+    (has(q, /\b(cost|margin|finance|write-?off)/) && "finance") ||
     null;
   const values: Record<string, IntakeValue> = { goal: text.trim() };
   const found = ["the goal"];
@@ -155,7 +154,7 @@ export function starterGraph(spec: Pick<Spec, "kind" | "values">): Graph {
   const approve = node("approval", 3, 40, { approver: str("approver") || null });
   const rejected = node("exception", 3, 280, {}, "If rejected", "Goes back to the decide step with the approver's reason.");
   const target = str("target").split(" · ")[0] || null;
-  const write = node("outbox", 4, 40, { target: target === "Outbox" || target === "ERP" || target === "Pricing engine" ? target : null, dryRun: "Dry run first" });
+  const write = node("outbox", 4, 40, { target: target === "Outbox" || target === "ERP" || target === "MES" ? target : null, dryRun: "Dry run first" });
   return { nodes: [trigger, approve, rejected, write], edges: [edge(trigger, approve), edge(approve, write), edge(approve, rejected, "fail")] };
 }
 

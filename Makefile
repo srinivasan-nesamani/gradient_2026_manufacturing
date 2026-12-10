@@ -9,7 +9,7 @@ DATA_DIR ?= data/out
 SAMPLE := examples/sample_reviews
 SAMPLE_DATA_DIR ?= $(SAMPLE)/data/out
 
-.PHONY: help setup check format data eval demo sample-data sample-eval sample-demo clean
+.PHONY: help setup check format data eval demo sample-data sample-eval sample-demo clean studio-api studio-web studio-test
 
 help:
 	@echo "make setup         create .venv and install everything (uv)"
@@ -19,6 +19,9 @@ help:
 	@echo "make eval DATA_DIR=data/out      unattended run -> research/results.json + scorecard.md"
 	@echo "make demo DATA_DIR=data/out      run usecase/usecase.yaml as a dry run"
 	@echo "make sample-data | sample-eval | sample-demo   the same for the worked sample"
+	@echo "make studio-api    start the Studio API on 127.0.0.1:8000 (demo/api)"
+	@echo "make studio-web    start the Studio front end on :5173 (needs Node 20.19+)"
+	@echo "make studio-test   test the Studio API"
 
 setup:
 	uv sync --all-extras
@@ -51,6 +54,16 @@ sample-eval:
 
 sample-demo:
 	uv run python -m usecase.run $(SAMPLE)/usecase.yaml --dry-run --data-dir $(SAMPLE_DATA_DIR)
+
+# The Studio (demo/api + frontend/roizor-studio). Run studio-api and studio-web in two terminals.
+studio-api:
+	uv run --extra studio python -m demo.api --reload
+
+studio-web:
+	cd frontend/roizor-studio && npm install && npm run dev
+
+studio-test:
+	uv run --extra studio pytest demo/api -q
 
 clean:
 	rm -rf runs outbox $(SAMPLE)/outbox .mypy_cache .ruff_cache .pytest_cache

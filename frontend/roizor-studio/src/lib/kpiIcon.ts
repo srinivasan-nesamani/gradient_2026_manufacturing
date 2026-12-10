@@ -5,6 +5,10 @@
 import {
   BadgePercentIcon,
   CalendarIcon,
+  ClockIcon,
+  NetworkIcon,
+  RulerIcon,
+  ShieldAlertIcon,
   GaugeIcon,
   HeartIcon,
   MailIcon,
@@ -23,6 +27,13 @@ import {
 import { unitOf, type Unit } from "@/lib/report";
 
 const byName: [RegExp, IconData][] = [
+  [/scrap|cost of change|unit cost/i, WalletIcon],
+  [/stoppage|hours/i, ClockIcon],
+  [/lines|batches|bom|graph/i, NetworkIcon],
+  [/accuracy|spec|violation/i, RulerIcon],
+  [/moves|limit/i, GaugeIcon],
+  [/cert|hold|defect/i, ShieldAlertIcon],
+  [/lead time|arrival/i, TruckIcon],
   [/roas|return on|multiplier/i, TrendingUpIcon],
   [/spend|budget|cost/i, WalletIcon],
   [/cac|acquisition|clv|customer|loyal|churn|retention|repeat/i, UsersIcon],
@@ -37,7 +48,7 @@ const byName: [RegExp, IconData][] = [
   [/sales|revenue|order|basket|aov/i, ShoppingCartIcon],
 ];
 
-const byUnit: Record<Unit, IconData> = { money: WalletIcon, pct: BadgePercentIcon, count: SigmaIcon, days: CalendarIcon, weeks: CalendarIcon, ratio: GaugeIcon };
+const byUnit: Record<Unit, IconData> = { money: WalletIcon, pct: BadgePercentIcon, count: SigmaIcon, days: CalendarIcon, weeks: CalendarIcon, hours: ClockIcon, ratio: GaugeIcon };
 
 export function kpiIcon(name: string): IconData {
   return byName.find(([re]) => re.test(name))?.[1] ?? byUnit[unitOf(name)];

@@ -28,7 +28,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 const show = (v: IntakeValue) => (Array.isArray(v) ? v.join(", ") : v) || "nothing yet";
 
 /** An example description: offered before the first question, and it drafts a whole use case */
-export const exampleDescription = "Weekly gross margin report for Finance";
+export const exampleDescription = "When a supplier discontinues a part, switch to a substitute without scrap or stoppage";
 
 const capabilities = ["Which kind fits?", "How does setup work?", "What's still needed?", "Which business area?", "Open the sample use case"];
 
@@ -219,7 +219,7 @@ function thisPage(s: Setup): Reply<SetupAction> {
       points: [
         "The kinds, as cards: what each one changes, and who switches it on. Arrow keys move between them.",
         "Or describe it: write the use case in a sentence, and Draft it picks the kind and fills in what it can.",
-        "Skip opens the sample use case, a weekly gross margin report for Finance.",
+        "Skip opens the sample use case: a discontinued part switched to a substitute without scrap or stoppage (statement 4).",
         "On the left, the four steps: pick a kind and define it here, then the subject area and the flow in the Studio.",
       ],
       actions: k ? [{ type: "step", step: 2, label: "Continue" }] : [],
@@ -272,7 +272,7 @@ export function answerSetup(question: string, intake: Intake): Reply<SetupAction
   if (/\b(sample|example use case)\b/.test(q))
     return reply({
       intent: "sample",
-      text: "The sample is a weekly gross margin report for Finance, already composed: a quick way to see a finished flow. Opening it replaces this draft.",
+      text: "The sample is statement 4, already composed: choose a substitute for a discontinued part, an engineer approves it, then the switch batch is tuned day by day within limits. Opening it replaces this draft.",
       actions: [{ type: "sample", label: "Open the sample use case" }],
       followUps: ["How does setup work?"],
     });
