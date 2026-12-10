@@ -99,6 +99,19 @@ def chosen(substitute: str | None = NEW) -> dict[str, Any]:
     }
 
 
+# choose_substitute's agent summary as it is today (any shape must pass through)
+AGENT_RAN = {
+    "checked_parts": ["PRT00009"],
+    "verdict": "question",
+    "proposals_used": ["PRT00009"],
+    "stop": "answer",
+    "steps": 2,
+    "tool_calls": ["get_part PRT00009"],
+    "cost_usd": 0.0217,
+    "trace": [{"step": 1, "tool": "get_part", "seconds": 2.1, "cost_usd": 0.01}],
+}
+
+
 def line_plan(start: int | None) -> dict[str, Any]:
     return {
         "event_id": "EV01",
@@ -324,3 +337,19 @@ def test_usecase_checks_after_replan_and_scores_its_records() -> None:
     }
     assert usecase["results"]["switches"] == "$check.switches"
     assert usecase["results"]["events"] == "$check.events"
+
+
+def test_agent_summary_passes_through_to_results_unchanged() -> None:
+    """results.events comes from this block: block 8's agent summary (new
+    shape) must reach it exactly as given."""
+    event = {**chosen(), "decided_by": "agent", "agent": AGENT_RAN}
+    inputs = CheckSwitchLimitsInput.model_validate(
+        {
+            "switches": [switch([], 12)],
+            "events": [event],
+            "plans": [line_plan(12)],
+        }
+    )
+    out = CheckSwitchLimits().run(inputs, make_context(store=make_store())).output
+    assert out.events[0].agent == AGENT_RAN
+    assert out.events[0].decided_by == "agent"

@@ -159,6 +159,19 @@ def chosen(substitute: str | None = NEW, recert: bool = False) -> dict[str, Any]
     }
 
 
+# choose_substitute's agent summary as it is today (any shape must pass through)
+AGENT_RAN = {
+    "checked_parts": ["PRT00009"],
+    "verdict": "question",
+    "proposals_used": ["PRT00009"],
+    "stop": "answer",
+    "steps": 2,
+    "tool_calls": ["get_part PRT00009"],
+    "cost_usd": 0.0217,
+    "trace": [{"step": 1, "tool": "get_part", "seconds": 2.1, "cost_usd": 0.01}],
+}
+
+
 def traced(lines: tuple[str, ...] = ("L01",)) -> dict[str, Any]:
     """The same event as trace_where_used (block 4) outputs it."""
     return {
@@ -425,3 +438,14 @@ def test_usecase_runs_plan_after_the_approval_and_scores_its_switches() -> None:
         "$replan.switches",
         "$check.switches",
     )
+
+
+def test_event_with_the_agent_summary_filled_is_planned() -> None:
+    """Block 8's agent summary is opaque here: a filled one (new shape) is
+    accepted and the plan is the same as without it."""
+    event = {**chosen(), "decided_by": "agent", "agent": AGENT_RAN}
+    inputs = PlanSwitchoverInput.model_validate(
+        {"events": [event], "where_used": [traced()]}
+    )
+    with_agent = PlanSwitchover().run(inputs, make_context(store=make_store()))
+    assert with_agent.output.plans == run()[0].plans

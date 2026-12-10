@@ -59,16 +59,6 @@ class RejectedCandidate(BaseModel):
     failed_spec: str
 
 
-class AgentSummary(BaseModel):
-    checked_parts: list[str]
-    verdict: Literal["confirm", "concern"] | None
-    concern_parts: list[str]
-    stop: str
-    steps: int
-    tool_calls: list[str]
-    cost_usd: float
-
-
 class ChosenEvent(BaseModel):
     event_id: str
     substitute: str | None
@@ -78,7 +68,8 @@ class ChosenEvent(BaseModel):
     decided_by: Literal["code", "agent", "person"]
     status: Literal["ok", "needs_person"]
     reasons: list[str]
-    agent: AgentSummary | None = None
+    # choose_substitute's agent summary, passed through unread (opaque)
+    agent: dict[str, Any] | None = None
 
 
 # plan_switchover's output records, copied field for field.

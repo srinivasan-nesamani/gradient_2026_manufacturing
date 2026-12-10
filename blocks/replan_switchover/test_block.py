@@ -184,6 +184,19 @@ def chosen() -> dict[str, Any]:
     }
 
 
+# choose_substitute's agent summary as it is today (any shape must pass through)
+AGENT_RAN = {
+    "checked_parts": ["PRT00009"],
+    "verdict": "question",
+    "proposals_used": ["PRT00009"],
+    "stop": "answer",
+    "steps": 2,
+    "tool_calls": ["get_part PRT00009"],
+    "cost_usd": 0.0217,
+    "trace": [{"step": 1, "tool": "get_part", "seconds": 2.1, "cost_usd": 0.01}],
+}
+
+
 def line_plan(line: str, start: int | None, earliest: int = 4) -> dict[str, Any]:
     """A kpi.switch_plan row as plan_switchover (block 9) outputs it."""
     return {
@@ -463,3 +476,29 @@ def test_usecase_replans_after_plan_and_scores_its_switches() -> None:
     ids = [s["id"] for s in usecase["steps"]]
     assert ids.index("replan") == ids.index("plan") + 1
     assert usecase["results"]["switches"] in ("$replan.switches", "$check.switches")
+
+
+def test_event_with_the_agent_summary_filled_is_accepted() -> None:
+    """Block 8's agent summary is opaque here: a filled one (new shape) is
+    accepted and the moves are the same as without it."""
+    store = make_store()
+    inputs = ReplanSwitchoverInput.model_validate(
+        {
+            "events": [{**chosen(), "decided_by": "agent", "agent": AGENT_RAN}],
+            "plans": [line_plan("L01", 8)],
+            "switches": [
+                {
+                    "event_id": "EV01",
+                    "line_id": "L01",
+                    "scenario_id": 0,
+                    "switch_batch_no": 8,
+                    "moves": [],
+                    "evidence": [
+                        {"source": "stock.csv", "id": f"{OLD}|PL1", "quote": None}
+                    ],
+                }
+            ],
+        }
+    )
+    out = ReplanSwitchover().run(inputs, make_context(store=store)).output
+    assert out.switches[0].switch_batch_no == record(run(store), 0).switch_batch_no
