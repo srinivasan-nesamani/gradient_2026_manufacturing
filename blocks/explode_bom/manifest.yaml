@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: explode_bom
+version: 1.0.0
+description: >
+  Explodes a multi-level bill of materials: for every product, how many of each
+  purchased part (a BOM node with no children) one unit needs, summed over every
+  BOM path (the product of qty_per along each path; intermediate stock ignored).
+  Then multiplies by the production schedule to give each batch's base need per
+  part, left unrounded so later steps can apply scenario multipliers, defect rates
+  and their own rounding. Exact decimals throughout. Stops on a cycle or a BOM
+  deeper than max_depth instead of writing wrong totals.
+use_when:
+  - Later steps need part demand per product unit or per scheduled batch from a multi-level BOM.
+  - A part can appear on several branches or levels of the same product and every path must count.
+not_for:
+  - Rounding a batch's need to whole units, or applying scrap / defect / usage multipliers; do that downstream on base_need.
+  - Netting intermediate assembly stock (it is ignored; every path goes down to purchased parts).
+  - Finding which lines, plants or batches use a part (where-used tracing).
+inputs: []
+outputs:
+  - name: part_use_rows
+    type: int
+    description: Rows written to kpi.part_use.
+  - name: batch_need_rows
+    type: int
+    description: Rows written to kpi.batch_part_need.
+  - name: products
+    type: int
+    description: Products with at least one purchased part.
+  - name: parts
+    type: int
+    description: Distinct purchased parts used by any product.
+  - name: deepest
+    type: int
+    description: Deepest BOM path found, in levels below the product.
+  - name: multi_path_pairs
+    type: int
+    description: (product, part) pairs reached by more than one BOM path.
+  - name: products_without_parts
+    type: list[str]
+    description: Products in clean.products with no BOM rows (they need no parts).
+  - name: summary
+    type: str
+data_needed:
+  - "clean.products (product_id): the roots of the BOM"
+  - "clean.bom (parent_id, child_id, qty_per as an exact DECIMAL)"
+  - "clean.schedule (line_id, batch_no, date, product_id, batch_qty)"
+writes:
+  - "kpi.part_use (product_id, part_id, use_per_unit, depth = deepest path reaching the part)"
+  - "kpi.batch_part_need (line_id, batch_no, date, product_id, part_id, base_need = batch_qty x use_per_unit, unrounded)"
+needs_approval: false
+use_case_types:
+  - process_optimization
+  - process_automation
+  - analytics_automation
+settings:
+  max_depth:
+    default: 6
+    description: Most BOM levels below a product. A path still going at this depth (a cycle or too deep a BOM) stops the block with an error.

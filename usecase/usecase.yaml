@@ -14,12 +14,13 @@ steps:
   - id: loaded
     block: load_data
 
-  # Stage 6: extract and validate part specifications
-  - id: parsed_specs
-    block: read_spec_text
-    settings:
-      method: rules+model
-      max_model_parts: 208
+  # Stage 1: purchased-part use per product unit (every BOM path) and per batch.
+  - id: bom
+    block: explode_bom
+
+  # Stage 2: every product, line, plant and batch using each event's part from notice on.
+  - id: where_used
+    block: trace_where_used
 
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
