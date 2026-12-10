@@ -27,6 +27,10 @@ steps:
   - id: where_used
     block: trace_where_used
 
+  # Stage 3: guard spec_text before any AI reads it (rules only) -> clean.part_text_safe.
+  - id: screened
+    block: screen_untrusted_text
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results: {}
