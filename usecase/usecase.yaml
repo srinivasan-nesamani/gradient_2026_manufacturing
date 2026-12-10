@@ -81,6 +81,8 @@ steps:
   # per event) to outbox/. needs_approval: dry run -> planned only, nothing written.
   - id: notices
     block: draft_change_notice
+    # same daily move limit as replan / check (their max_move_per_day default: 3)
+    settings: {max_move_per_day: 3}
     inputs: {events: $prepare.notice_events, planned_switches: $prepare.planned_switches, approval_reference: "usecase:ok_to_switch"}
 
   - id: orders

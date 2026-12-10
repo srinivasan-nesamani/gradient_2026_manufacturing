@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 name: draft_change_notice
-version: 1.0.0
+version: 1.1.0
 description: Drafts one Markdown change notice for each event and affected production line with a selected substitute.
 use_when:
   - A manufacturing workflow has structured substitute decisions and original switchover plans.
@@ -28,4 +28,7 @@ writes:
 needs_approval: true
 use_case_types:
   - process_optimization
-settings: {}
+settings:
+  max_move_per_day:
+    default: 3
+    description: "Most batches the switch point may move per day, written into the notice's last sentence. Set it to the same value as replan_switchover's and check_switch_limits' max_move_per_day."

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from contract.block import Block, BlockContext, BlockResult, NoSettings
+from contract.block import Block, BlockContext, BlockResult
 from contract.scoring import Evidence
 
 EventId = Annotated[str, Field(pattern=r"^EV[0-9]{2}$")]
@@ -43,7 +43,7 @@ NOTICE = """# Change notice
 - Approval reference: {approval_reference}
 - Decided by: {decided_by}
 
-may move up to 3 batches/day as stock changes
+The switch batch may move up to {max_move_per_day} batches a day as stock changes.
 """
 
 
@@ -81,8 +81,12 @@ class DraftChangeNoticeOutput(BaseModel):
     notices: list[str]
 
 
-class DraftChangeNoticeSettings(NoSettings):
-    pass
+class DraftChangeNoticeSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The daily move limit the re-planner and the limit checker enforce; set it
+    # to the same value as theirs in usecase.yaml so the notice tells the truth.
+    max_move_per_day: int = Field(default=3, ge=1)
 
 
 def evidence_reference(evidence: Evidence, ctx: BlockContext) -> str:
@@ -113,6 +117,7 @@ class DraftChangeNotice(Block[DraftChangeNoticeInput, DraftChangeNoticeOutput]):
     def run(
         self, inputs: DraftChangeNoticeInput, ctx: BlockContext
     ) -> BlockResult[DraftChangeNoticeOutput]:
+        settings = DraftChangeNoticeSettings.model_validate(ctx.settings)
         events = {event.event_id: event for event in inputs.events}
         if len(events) != len(inputs.events):
             raise ValueError("Expected one substitute decision per event")
@@ -182,6 +187,7 @@ class DraftChangeNotice(Block[DraftChangeNoticeInput, DraftChangeNoticeOutput]):
                 evidence=evidence,
                 approval_reference=inputs.approval_reference,
                 decided_by=event.decided_by,
+                max_move_per_day=settings.max_move_per_day,
             )
             drafts.append(
                 (
