@@ -1,26 +1,4 @@
-"""ROIzor Studio API: the bridge between the Studio front end and this repo's use case.
-
-It only imports what the repo already has: usecase/usecase.yaml (the chain of blocks),
-each block's manifest.yaml, and usecase.run.run_usecase (the runner). Blocks are never
-changed or imported directly, so the block contract stays as it is.
-
-    make studio-api          # or: uv run --extra studio python -m demo.api
-
-Endpoints (all under /api):
-    GET  /health                 is it up, which blocks are ready
-    GET  /usecase                usecase.yaml: name, data dir, steps
-    GET  /blocks                 the manifests of the blocks usecase.yaml runs
-    POST /runs                   start a dry run of usecase.yaml   -> {job_id}
-    GET  /runs/{job_id}          a run's progress, step records and outputs
-    GET  /runs                   recent runs (this server's jobs and runs/*.json)
-    GET  /records/{run_id}       one run record from runs/
-
-Rules it keeps:
-- Every run is a dry run: nothing is written to the outbox and approvals stay pending.
-- It never reads <data_dir>/_key/ (the answer key), and only accepts data dirs inside
-  the repo.
-- It listens on 127.0.0.1 only.
-"""
+# - It listens on 127.0.0.1 only.
 
 from __future__ import annotations
 
@@ -42,7 +20,10 @@ from usecase.run import ROOT, load_usecase, run_usecase
 
 USECASE_PATH = ROOT / "usecase" / "usecase.yaml"
 RUNS_DIR = ROOT / "runs"
-MAX_LIST = 500  # longest list of an output field sent to the browser
+MAX_LIST = 200  # a longer output list is sent as a summary (count, sample, value counts)
+SAMPLE = 25  # rows of a summarised list sent as its sample
+MAX_DISTINCT = 12  # a text field with at most this many values gets value counts
+MAX_TAGS = 20  # a longer word list is a setting kept in usecase.yaml, not edited on the canvas
 
 app = FastAPI(title="ROIzor Studio API", version="0.1.0")
 
@@ -66,7 +47,11 @@ def _setting_kind(default: Any) -> str:
         return "number"
     if isinstance(default, str):
         return "text"
-    if isinstance(default, list) and all(isinstance(x, str) for x in default):
+    if (
+        isinstance(default, list)
+        and len(default) <= MAX_TAGS
+        and all(isinstance(x, str) for x in default)
+    ):
         return "tags"
     return "fixed"
 
@@ -139,6 +124,49 @@ def usecase() -> dict[str, Any]:
     }
 
 
+# ---------- The data dir's tables (the Data model page) ----------
+
+_TABLE_READERS = {".csv": "read_csv_auto", ".parquet": "read_parquet"}
+_tables_cache: dict[tuple[str, float], dict[str, Any]] = {}
+
+
+def _describe_tables(data_dir: Path) -> dict[str, Any]:
+    """Each top-level table file's columns (with DuckDB's type) and row count. Never descends into folders, so _key/
+    and the document folders are never read; meta.json is returned as is (it is not the answer key)."""
+    import duckdb
+
+    files = sorted(p for p in data_dir.iterdir() if p.is_file() and p.suffix.lower() in _TABLE_READERS)
+    stamp = max((p.stat().st_mtime for p in files), default=0.0)
+    key = (str(data_dir), stamp)
+    if key in _tables_cache:
+        return _tables_cache[key]
+    con = duckdb.connect()
+    tables = []
+    try:
+        for path in files:
+            src = f"{_TABLE_READERS[path.suffix.lower()]}('{str(path).replace(chr(39), chr(39) * 2)}')"
+            columns = [{"name": r[0], "type": r[1]} for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
+            rows = con.execute(f"SELECT count(*) FROM {src}").fetchone()
+            tables.append({"name": path.stem, "file": path.name, "rows": int(rows[0]) if rows else 0, "columns": columns})
+    finally:
+        con.close()
+    meta_path = data_dir / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
+    result = {"tables": tables, "meta": meta}
+    _tables_cache.clear()
+    _tables_cache[key] = result
+    return result
+
+
+@app.get("/api/data-model")
+def data_model(data_dir: str | None = None) -> dict[str, Any]:
+    uc = _usecase()
+    path = _data_dir(data_dir, uc.data_dir)
+    if not path.is_dir():
+        raise HTTPException(404, f"{path.relative_to(ROOT.resolve()).as_posix()} has no data yet: run make data")
+    return {"data_dir": path.relative_to(ROOT.resolve()).as_posix(), **_describe_tables(path)}
+
+
 @app.get("/api/blocks")
 def blocks() -> list[dict[str, Any]]:
     uc = _usecase()
@@ -167,9 +195,29 @@ class RunRequest(BaseModel):
     overrides: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
+def _summarise(items: list[Any]) -> dict[str, Any]:
+    """A long list (1,500 parsed specs, a graph's edges) as what a screen can use: how
+    many, a sample, and for each short text field of its rows, how often each value occurs
+    (style S1..free_form, parsed_by rule/failed...)."""
+    counts: dict[str, dict[str, int]] = {}
+    rows = [r for r in items if isinstance(r, dict)]
+    if rows:
+        for key in rows[0]:
+            values = [r.get(key) for r in rows]
+            if all(v is None or isinstance(v, str | bool) for v in values):
+                seen: dict[str, int] = {}
+                for v in values:
+                    seen[str(v)] = seen.get(str(v), 0) + 1
+                if len(seen) <= MAX_DISTINCT:
+                    counts[key] = seen
+    return {"__summary__": True, "count": len(items), "sample": items[:SAMPLE], "counts": counts}
+
+
 def _clip(value: Any) -> Any:
     if isinstance(value, list):
-        return [_clip(v) for v in value[:MAX_LIST]]
+        if len(value) > MAX_LIST:
+            return _summarise(value)
+        return [_clip(v) for v in value]
     if isinstance(value, dict):
         return {k: _clip(v) for k, v in value.items()}
     return value

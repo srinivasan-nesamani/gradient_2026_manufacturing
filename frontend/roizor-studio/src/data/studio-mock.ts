@@ -373,6 +373,7 @@ export const outputExamples: Record<string, Record<string, [string, unknown]>> =
   explode_bom: { part_use: ["array<use>", [{ product_id: "PR-012", part_id: "P-0421", use_per_unit: 6, depth: 3 }]] },
   build_plant_graph: { nodes: ["number", 1284], edges: ["number", 2310] },
   trace_where_used: { event_id: ["string", "EV-03"], products: ["array<string>", ["PR-012", "PR-027"]], lines: ["array<string>", ["L02", "L07"]], batches: ["number", 41] },
+  screen_untrusted_text: { checked: ["number", 1500], flagged: ["number", 3], flagged_part_ids: ["array<string>", ["PRT00412"]], segments_removed: ["number", 4] },
   read_spec_text: { parsed: ["number", 1500], free_form: ["number", 162], repaired: ["number", 4], low_confidence: ["number", 7] },
   match_hard_specs: { qualifying: ["array<string>", ["P-1187", "P-0952"]], rejected: ["array<reject>", [{ part_id: "P-1203", failed_spec: "rating" }, { part_id: "P-0866", failed_spec: "material" }]] },
   choose_substitute: { substitute: ["string", "P-1187"], needs_recert: ["boolean", false], reasons: ["array<string>", ["Lowest unit_cost among qualifying parts (12.40)", "Lead time 21 days"]], agent_steps: ["number", 5] },

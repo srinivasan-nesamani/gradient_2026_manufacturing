@@ -38,6 +38,7 @@ const byType: Record<string, string> = {
   explode_bom: "Sums, over every BOM path from a product to a part, the product of qty_per along the path: the part's use per unit, and its depth.",
   build_plant_graph: "Builds the knowledge graph from the clean tables – product → assembly → part, product → line → plant – and passes it on as data.",
   trace_where_used: "Walks the graph for each event: every product, line and scheduled batch on or after notice_date that uses the part, and the certifications they need.",
+  screen_untrusted_text: "Guards supplier spec text before any AI reads it, with rules only: words off the spec vocabulary, instruction words and record ids are cut out or flagged, and the safe text goes to clean.part_text_safe.",
   read_spec_text: "Turns each candidate's spec_text into dimensions, tolerance, rating with unit, material and certifications. Rules read the structured text; a model reads the free-form text, and its output is validated and repaired.",
   match_hard_specs: "Applies the hard-spec rule: same family, every dimension within ± tolerance, rating at least the original's after unit conversion, the same material. Ranks by unit_cost, lead time + recert days, part_id, and says which spec each near-miss fails.",
   choose_substitute: "The agent. With tools for the catalogue, the BOM graph, stock and lead times, it reviews only the unclear cases, then stops with a ranked shortlist and reasons – or reports that no part qualifies.",

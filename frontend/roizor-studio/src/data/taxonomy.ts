@@ -217,7 +217,7 @@ export const businessAreas: BusinessArea[] = [
             { key: "max_depth", label: "max_depth", type: "number", min: 1, max: 12, step: 1, hint: "Most BOM levels below a product; the statement's BOMs are 3 to 4 deep." },
           ]),
           sb("build_plant_graph", "build_plant_graph", "aggregate", "Product → assembly → part, product → line → plant", [
-            { key: "output", label: "Graph output", type: "select", options: ["Nodes and edgess (passed as data)", "graph.json"], required: true, placeholder: "Choose an output" },
+            { key: "include_unused_parts", label: "include_unused_parts", type: "select", options: ["true", "false"], hint: "Also add catalogue parts no product uses (possible substitutes)." },
           ]),
           sb("trace_where_used", "trace_where_used", "compare", "Every product, line and batch that uses the part", [
             { key: "max_lines_per_plant", label: "max_lines_per_plant", type: "number", min: 1, max: 10, step: 1, hint: "Most affected lines an event may have in one plant; more is reported as a problem." },
@@ -231,13 +231,16 @@ export const businessAreas: BusinessArea[] = [
         goldTables: ["parts_catalogue", "discontinuations"],
         kpis: ["Substitute accuracy %", "Hard-spec violations", "Free-form specs read"],
         blocks: [
+          sb("screen_untrusted_text", "screen_untrusted_text", "check", "Guards supplier spec text before any AI reads it", [
+            { key: "enabled", label: "enabled", type: "select", options: ["true", "false"], hint: "false copies every text unchanged: the 'without guard' run for the prompt-injection measurement." },
+            { key: "max_quote_chars", label: "max_quote_chars", type: "number", min: 10, max: 400, step: 10, hint: "Longest quote of screened text kept in a reason." },
+          ]),
           sb("read_spec_text", "read_spec_text", "ai", "Spec text into dimensions, rating, material, certs", [
-            { key: "model", label: "Free-form text read by", type: "select", options: ["Small model", "Large model", "Rules only (offline)"], required: true, placeholder: "Choose a reader", hint: "Structured text is read by rules; only free-form text goes to the model. Output is validated and repaired." },
-            { key: "repairs", label: "Repair attempts", type: "number", min: 0, max: 3, step: 1 },
+            { key: "method", label: "method", type: "select", options: ["rules", "rules+model"], hint: "S1–S4 layouts are read by rules; free-form text goes to the model only with rules+model and a configured model." },
+            { key: "max_model_parts", label: "max_model_parts", type: "number", min: 0, max: 500, step: 1, hint: "Most free-form parts sent to the model per run." },
           ]),
           sb("match_hard_specs", "match_hard_specs", "check", "Family, dimensions ± tol, rating, material", [
-            { key: "recertDays", label: "Re-certification adds", type: "number", unit: "days", min: 0, max: 90, step: 1, hint: "From meta.json params (recert_days)." },
-            { key: "rank", label: "Rank by", type: "select", options: ["unit_cost → lead time + recert → part_id"], required: true, placeholder: "Choose a ranking" },
+            { key: "rounding_dp", label: "rounding_dp", type: "number", min: 0, max: 10, step: 1, hint: "Decimal places for both ratings after converting to the original's unit." },
           ]),
           sb("choose_substitute", "choose_substitute", "ai", "Ranked shortlist with reasons, or none qualifies", [
             { key: "cap", label: "Agent cases per run", type: "number", min: 1, max: 50, step: 1, hint: "Only unclear cases go to the agent; the rest are settled by rules." },
@@ -422,11 +425,12 @@ export const ecoTemplate: Template = {
     { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "On each discontinuation notice" } },
     { id: "load", type: "load_data", column: 1, y: 40, config: { on_issue: "drop_row", max_issues_listed: 50 }, description: "Stage 1 · BOM, stock per plant and the schedule into clean and KPI tables." },
     { id: "explode", type: "explode_bom", column: 1, y: 260, config: { max_depth: 6 } },
-    { id: "graph", type: "build_plant_graph", column: 1, y: 480, config: { output: "Nodes and edges (passed as data)" } },
+    { id: "graph", type: "build_plant_graph", column: 1, y: 480, config: { include_unused_parts: "true" } },
     { id: "trace", type: "trace_where_used", column: 1, y: 700, config: { max_lines_per_plant: 1 }, description: "Stage 2 · Every product, line and scheduled batch that uses the part." },
-    { id: "read", type: "read_spec_text", column: 2, y: 40, config: { model: "Small model", repairs: 2 } },
-    { id: "match", type: "match_hard_specs", column: 2, y: 260, config: { recertDays: 30, rank: "unit_cost → lead time + recert → part_id" }, description: "Stage 3 · Says which spec each rejected candidate fails." },
-    { id: "agent", type: "choose_substitute", column: 2, y: 480, config: { cap: 10, maxSteps: 8 } },
+    { id: "screen", type: "screen_untrusted_text", column: 2, y: 40, config: { enabled: "true", max_quote_chars: 80 }, description: "Stage 3 · Rules-only guard on supplier text, before any model reads it." },
+    { id: "read", type: "read_spec_text", column: 2, y: 260, config: { method: "rules", max_model_parts: 0 } },
+    { id: "match", type: "match_hard_specs", column: 2, y: 480, config: { rounding_dp: 6 }, description: "Stage 3 · Says which spec each rejected candidate fails." },
+    { id: "agent", type: "choose_substitute", column: 2, y: 700, config: { cap: 10, maxSteps: 8 } },
     { id: "approve", type: "substitute_approval", column: 3, y: 40, config: { approver: "Engineering change coordinator" } },
     { id: "rejected", type: "exception", column: 3, y: 280, title: "If the engineer rejects", description: "Back to Choose with the reason; the next qualifying part is offered." },
     { id: "plan", type: "plan_switchover", column: 4, y: 40, config: { objective: "Zero stoppage → least scrap → earliest" }, description: "Stage 4 · The batch each affected line switches at." },
@@ -438,7 +442,7 @@ export const ecoTemplate: Template = {
     { id: "write", type: "outbox", column: 4, y: 1380, config: { target: "Outbox", dryRun: "Dry run first" }, title: "Write to the outbox", description: "Dry run: nothing leaves the machine." },
   ],
   edges: [
-    ...chain("trigger", "load", "explode", "graph", "trace", "read", "match", "agent", "approve", "plan", "replan", "limits", "notice", "po", "write"),
+    ...chain("trigger", "load", "explode", "graph", "trace", "screen", "read", "match", "agent", "approve", "plan", "replan", "limits", "notice", "po", "write"),
     ["approve", "rejected", "fail"],
     ["limits", "rollback", "fail"],
   ],

@@ -21,6 +21,7 @@ import { PropertiesPanel } from "@/components/studio/PropertiesPanel";
 import { TopBar, type Mode } from "@/components/studio/TopBar";
 import { ReportView } from "@/components/studio/ReportView";
 import { SwitchoverView } from "@/components/studio/SwitchoverView";
+import { DataModelView } from "@/components/studio/DataModelView";
 import { RunsView } from "@/components/studio/RunsView";
 import { ManageView } from "@/components/studio/ManageView";
 import { blockersOf, stageOf } from "@/lib/lifecycle";
@@ -252,7 +253,7 @@ function Studio({ spec }: { spec: Spec }) {
         title: useCase.title,
         owner: useCase.owner,
         selected: onCanvas ? selectedNode : null,
-        page: mode === "switchover" ? "report" : mode,
+        page: mode === "switchover" || mode === "data" ? "report" : mode,
         live,
         blockers: blockersOf(flow.graph, useCase.owner, spec).map((b) => b.text.replace(/^Spec: /, "the spec: ")),
         writes: scope.kind.changesSystem,
@@ -350,6 +351,8 @@ function Studio({ spec }: { spec: Spec }) {
       <div className="studio__frame">
       {mode === "switchover" ? (
         page(<SwitchoverView graph={flow.graph} onShowStep={showFix} />)
+      ) : mode === "data" ? (
+        page(<DataModelView />)
       ) : mode === "report" ? (
         page(<ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
       ) : mode === "runs" ? (

@@ -25,7 +25,7 @@ import { kindOf } from "@/data/taxonomy";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 
-export type Mode = "design" | "switchover" | "report" | "runs" | "manage";
+export type Mode = "design" | "switchover" | "data" | "report" | "runs" | "manage";
 
 /** The Switchover page belongs to statement 4: a use case owned by Engineering change or Production planning */
 export const hasSwitchover = (area: string | null | undefined) => area === "engineering-change" || area === "production-planning";
@@ -226,6 +226,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
         options={[
           { value: "design", label: "Design" },
           ...(hasSwitchover(spec.area) ? [{ value: "switchover" as const, label: "Switchover" }] : []),
+          { value: "data", label: "Data model" },
           { value: "report", label: "Report" },
           { value: "runs", label: "Runs" },
           { value: "manage", label: "Manage" },

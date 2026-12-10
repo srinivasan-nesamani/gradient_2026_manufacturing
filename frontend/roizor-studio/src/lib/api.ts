@@ -111,7 +111,12 @@ export const api = {
   startRun: (body: { data_dir?: string; overrides?: Record<string, Record<string, unknown>> }) => call<{ job_id: string }>("/runs", { method: "POST", body: JSON.stringify(body) }),
   run: (jobId: string) => call<ApiJob>(`/runs/${jobId}`),
   runs: () => call<{ jobs: ApiJob[]; records: ApiRecordSummary[] }>("/runs"),
+  dataModel: () => call<ApiDataModel>("/data-model"),
 };
+
+/** The data dir's tables as GET /api/data-model reads them: columns with DuckDB's types, row counts, meta.json */
+export type ApiTable = { name: string; file: string; rows: number; columns: { name: string; type: string }[] };
+export type ApiDataModel = { data_dir: string; tables: ApiTable[]; meta: Record<string, unknown> | null };
 
 /* ---------- The backend as the Studio sees it ---------- */
 
@@ -147,6 +152,12 @@ export const setLastJob = (job: ApiJob) => set({ lastJob: job });
 /** A ready block: one usecase.yaml runs, so a test run runs it for real */
 export const isReady = (type: string) => backend.state === "up" && type in backend.blocks;
 
+/** Text settings whose manifest names a fixed set of values: a select on the canvas */
+const textChoices: Record<string, string[]> = {
+  on_issue: ["drop_row", "fail"],
+  method: ["rules", "rules+model"],
+};
+
 /** The canvas fields for a ready block's plain settings; tables and mappings stay in usecase.yaml */
 function fieldsOf(b: ApiBlock): FieldDef[] {
   const out: FieldDef[] = [];
@@ -157,7 +168,7 @@ function fieldsOf(b: ApiBlock): FieldDef[] {
     else if (s.kind === "tags") out.push({ key: s.key, label: s.key, type: "tags", hint });
     else if (s.kind === "text") {
       // A text setting whose description names its choices ("drop_row ... or fail") becomes a select
-      const choices = s.key === "on_issue" ? ["drop_row", "fail"] : null;
+      const choices = textChoices[s.key] ?? null;
       out.push(choices ? { key: s.key, label: s.key, type: "select", options: choices, hint } : { key: s.key, label: s.key, type: "text", hint, placeholder: String(s.default ?? "") });
     }
   }
@@ -214,4 +225,30 @@ export async function runUsecase(overrides: Record<string, Record<string, unknow
     }
     await new Promise((r) => setTimeout(r, 300));
   }
+}
+
+/** One event from match_hard_specs's `events` output */
+export type MatchPass = { part_id: string; unit_cost: string; needs_recert: boolean; lead_time_incl_recert: number; rank: number };
+export type EventMatch = {
+  event_id: string;
+  ranked_passes: MatchPass[];
+  top_choice: MatchPass | null;
+  rejected: { part_id: string; failed_spec: string }[];
+  /** Candidates the rules couldn't read (free-form text with no model): for the agent */
+  unsure: string[];
+};
+
+/** A long output list as the API sends it: how many, a sample, and value counts of its short text fields */
+export type ListSummary<T = Record<string, unknown>> = { __summary__: true; count: number; sample: T[]; counts: Record<string, Record<string, number>> };
+export const isSummary = (v: unknown): v is ListSummary => typeof v === "object" && v !== null && (v as { __summary__?: unknown }).__summary__ === true;
+
+/** A list output's length and value counts, whether it came whole or summarised */
+export function listStats(v: unknown): { count: number; counts: Record<string, Record<string, number>> } {
+  if (isSummary(v)) return { count: v.count, counts: v.counts };
+  if (!Array.isArray(v)) return { count: 0, counts: {} };
+  const counts: Record<string, Record<string, number>> = {};
+  for (const row of v as Record<string, unknown>[])
+    for (const [k, x] of Object.entries(row ?? {}))
+      if (typeof x === "string" || typeof x === "boolean" || x === null) ((counts[k] ??= {})[String(x)] = (counts[k]?.[String(x)] ?? 0) + 1);
+  return { count: v.length, counts };
 }
