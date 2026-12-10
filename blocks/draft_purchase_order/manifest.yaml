@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: draft_purchase_order
+version: 1.0.0
+description: Drafts one Markdown purchase order per substitute decision using resolved plant demand and safety-stock buffers.
+use_when:
+  - A manufacturing workflow has selected a substitute and resolved its initial scenario-0 order quantities by plant.
+not_for:
+  - Selecting substitutes, calculating a switchover plan or a buffer policy, or submitting purchase orders.
+inputs:
+  - name: events
+    type: list[PurchaseEvent]
+    description: Structured decisions with event_id, nullable substitute, needs_recert and decided_by.
+  - name: plant_quantities
+    type: list[PlantQuantity]
+    description: One resolved scenario_zero_need and safety_stock_buffer in whole units per event_id and plant_id. Demand must cover the original planned switch through day 90.
+  - name: approval_reference
+    type: str
+    description: Traceable approval reference supplied by the workflow. The runner enforces approval independently.
+outputs:
+  - name: orders
+    type: list[str]
+    description: Outbox filenames planned or drafted during this run.
+data_needed:
+  - clean.discontinuations with event_id, part_id and notice_date
+  - clean.parts_catalogue with part_id, supplier_id, lead_time_days and Decimal unit_cost
+  - clean.stock with part_id and plant_id for evidence
+  - meta.json params.recert_days for substitutes requiring recertification
+writes:
+  - outbox/purchase_order_<event>.md
+needs_approval: true
+use_case_types:
+  - process_optimization
+settings: {}
