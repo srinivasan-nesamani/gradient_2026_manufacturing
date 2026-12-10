@@ -14,25 +14,13 @@ steps:
   - id: loaded
     block: load_data
 
-      # Block 12: Draft manufacturing change notices.
-  - id: change_notice
-    block: draft_change_notice
-    inputs:
-      events: $choose.events
-      planned_switches: $plan.<verified_output_field>
-      approval_reference: <verified_approval_reference>
+  # Stage 1: purchased-part use per product unit (every BOM path) and per batch.
+  - id: bom
+    block: explode_bom
 
-  # Pending integration for Block 12 (draft_change_notice).
-  # Required order: 8 -> engineer approval -> 9 -> 10 -> 11 -> 12 -> 13.
-  # Connect these inputs once the upstream contracts and step IDs are available:
-  #   events: Block 8 decisions projected to event_id, substitute, needs_recert,
-  #     evidence and decided_by.
-  #   planned_switches: Block 9's initial plan for the lines affected in Block 4,
-  #     projected to event_id, line_id and nullable planned_switch_batch.
-  #   approval_reference: a traceable reference to the engineer approval from
-  #     this run. Approval steps are logged but expose no resolvable output.
-  # Bind inputs to actual outputs from earlier blocks. The runner enforces the
-  # separate Block 12 outbox approval via the manifest's needs_approval flag.
+  # Stage 2: every product, line, plant and batch using each event's part from notice on.
+  - id: where_used
+    block: trace_where_used
 
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
