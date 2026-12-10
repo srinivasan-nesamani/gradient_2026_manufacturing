@@ -1,10 +1,10 @@
 # Scorecard
 
 - Data: `data/out/s42`
-- Generated: 2026-12-10 15:14 UTC
-- Run: ok, 12 steps
+- Generated: 2026-12-10 16:43 UTC
+- Run: ok, 15 steps
 - Statement 4, seed 42; results statement 4
-- Cost $0.0000, 0 model calls, 9.5s
+- Cost $0.0000, 0 model calls, 12.9s
 
 | Record type | Measure | Value |
 |---|---|---|
@@ -22,7 +22,7 @@
 | switches | stoppage hours (50 scenarios) | 0 |
 | switches | moves within limits | 2552/2552 (0 broken; pass: 0) |
 | switches | **pass test (switches)** | PASS |
-| switches | replay | key's substitutes; 0.2s; 0 scenarios replayed, 150 from checkpoints |
+| switches | replay | key's substitutes; 0.3s; 0 scenarios replayed, 150 from checkpoints |
 
 ## Research: fixed rule vs optimise once vs re-plan daily (50 scenarios)
 

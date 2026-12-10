@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: prepare_drafts
+version: 1.0.0
+description: >
+  Decides which substitute events get drafted documents and hands the drafting
+  blocks exactly the fields they read. An event is drafted only when it has a
+  substitute and status "ok"; events a person must still decide (status
+  "needs_person") get no notice and no order and are listed as "waiting for a
+  person: no notice or order drafted". Filters the planned switches and per-plant
+  order quantities to the drafted events and projects the events to the change
+  notice and purchase order shapes. Computes nothing: every number comes from the
+  switch planner as is. Fails loudly if an event to draft has no plan rows.
+use_when:
+  - Substitute decisions with a status and switch plans exist, and drafts must go out only for decisions nobody still has to check.
+  - Upstream outputs carry more fields than the drafting blocks accept and need a checked projection.
+not_for:
+  - Writing the notices or orders themselves (draft_change_notice, draft_purchase_order).
+  - Computing switch batches, needs or buffers (plan_switchover does that).
+inputs:
+  - name: events
+    type: list[ChosenEvent]
+    description: "check_switch_limits' checked events, field for field; wire as $check.events. Uses event_id, substitute, needs_recert, evidence, decided_by, status; the agent summary is accepted in any shape and not read."
+  - name: planned_switches
+    type: list[PlannedSwitch]
+    description: "plan_switchover's planned_switches (event_id, line_id, planned_switch_batch or null); wire as $plan.planned_switches."
+  - name: plant_quantities
+    type: list[PlantQuantity]
+    description: "plan_switchover's plant_quantities (event_id, plant_id, scenario_zero_need, safety_stock_buffer); wire as $plan.plant_quantities."
+outputs:
+  - name: notice_events
+    type: list[NoticeEvent]
+    description: "Drafted events for draft_change_notice: event_id, substitute, needs_recert, evidence, decided_by."
+  - name: purchase_events
+    type: list[PurchaseEvent]
+    description: "Drafted events for draft_purchase_order: event_id, substitute, needs_recert, decided_by."
+  - name: planned_switches
+    type: list[PlannedSwitch]
+    description: The input rows of drafted events only.
+  - name: plant_quantities
+    type: list[PlantQuantity]
+    description: The input rows of drafted events only.
+  - name: waiting_for_person
+    type: list[str]
+    description: Event ids with status needs_person; nothing drafted for them.
+  - name: no_substitute
+    type: list[str]
+    description: Event ids with status ok but no substitute; nothing drafted.
+  - name: summary
+    type: str
+data_needed: []
+writes: []
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings: {}

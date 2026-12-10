@@ -71,6 +71,22 @@ steps:
     block: check_switch_limits
     inputs: {switches: $replan.switches, events: $choose.events, plans: $plan.plans}
 
+  # Stage 6: which events get drafts: substitute + status ok only; events a
+  # person must decide are listed "waiting for a person" (nothing drafted).
+  - id: prepare
+    block: prepare_drafts
+    inputs: {events: $check.events, planned_switches: $plan.planned_switches, plant_quantities: $plan.plant_quantities}
+
+  # Stage 6: draft change notices (one per event x line) and purchase orders (one
+  # per event) to outbox/. needs_approval: dry run -> planned only, nothing written.
+  - id: notices
+    block: draft_change_notice
+    inputs: {events: $prepare.notice_events, planned_switches: $prepare.planned_switches, approval_reference: "usecase:ok_to_switch"}
+
+  - id: orders
+    block: draft_purchase_order
+    inputs: {events: $prepare.purchase_events, plant_quantities: $prepare.plant_quantities, approval_reference: "usecase:ok_to_switch"}
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results:
