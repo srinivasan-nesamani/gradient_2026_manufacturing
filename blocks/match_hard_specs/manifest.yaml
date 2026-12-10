@@ -12,14 +12,14 @@ not_for:
 inputs:
   - name: events
     type: list[MatchEvent]
-    description: Event ID, original part ID, and the union of required certifications from where-used tracing.
+    description: "trace_where_used's events, field for field (event_id, part_id, from_date, products, lines, required_certifications, batches, problems); wire as $where_used.events. Uses event_id, part_id and required_certifications (union over all products using the part)."
 outputs:
   - name: events
     type: list[EventMatch]
     description: Ranked passes, top choice, single-spec near-misses, and unsure part IDs for each event.
 data_needed:
-  - clean.parts with part ID, family, status, unit cost, and lead time
-  - clean.part_specs with canonical dimensions, tolerance, rating, material, certifications, and reading status
+  - clean.parts_catalogue (part_id, part_family, status, unit_cost, lead_time_days), as load_data writes it
+  - clean.part_specs (part_id, read_by, confidence, dimensions, tolerance, rating_value, rating_unit, material, certs), as read_spec_text writes it
   - meta.json params.recert_days
 writes:
   - clean.candidates
