@@ -16,7 +16,8 @@ both directions, so two edges would list each sibling twice.
 
 spec_text is never copied into the graph (untrusted free text; block 6 reads it).
 Exact decimals stay exact: qty_per and unit_cost are kept as text ("0.25").
-Nodes and edges are sorted, so the same data always gives the same graph.
+Nodes are sorted by (type, id) and edges by (source, target, type), so the same
+data always gives the same graph.
 The block writes no tables: the graph is its output, and contract.graph.Graph(...)
 turns it into find / neighbors / path lookups (Graph.as_tools() for an agent).
 """
@@ -219,11 +220,15 @@ class BuildPlantGraph(Block[BuildPlantGraphInput, BuildPlantGraphOutput]):
                     "unknown node"
                 )
 
+        # Same data -> same graph, in the same order: nodes by (type, id), edges by
+        # (source, target, type). Note: Graph.path() can still pick a different
+        # route among equally short ones from run to run (contract/graph.py walks
+        # an undirected networkx view whose neighbour order follows Python's
+        # hash seed), so callers must not rely on which tied route comes back.
         node_rank = {t: i for i, t in enumerate(NODE_TYPES)}
-        edge_rank = {t: i for i, t in enumerate(EDGE_TYPES)}
         graph = GraphFile(
             nodes=sorted(nodes.values(), key=lambda n: (node_rank[n.type], n.id)),
-            edges=sorted(kept, key=lambda e: (edge_rank[e.type], e.source, e.target)),
+            edges=sorted(kept, key=lambda e: (e.source, e.target, e.type)),
         )
         node_count = Counter(n.type for n in graph.nodes)
         edge_count = Counter(e.type for e in graph.edges)

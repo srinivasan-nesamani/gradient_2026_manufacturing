@@ -196,8 +196,8 @@ def test_nodes_get_the_right_type_and_useful_props() -> None:
 
 
 def test_multi_level_bom_path_product_assembly_assembly_part() -> None:
-    """Multi-level BOM: PRD001 reaches PRT00001 through two assemblies, every
-    bom edge carries its qty_per, and Graph.path finds that 3-step chain."""
+    """Multi-level BOM: PRD001 reaches PRT00001 through two assemblies, and every
+    bom edge carries its qty_per. The BOM route is walked along bom edges only."""
     out = run()
     bom = {
         (e.source, e.target): e.props["qty_per"]
@@ -207,13 +207,32 @@ def test_multi_level_bom_path_product_assembly_assembly_part() -> None:
     assert bom[("PRD001", "ASM0001")] == "2.00"
     assert bom[("ASM0001", "ASM0002")] == "3.00"
     assert bom[("ASM0002", "PRT00001")] == "0.25"
+
     graph = Graph(out.graph)
-    assert graph.path("PRD001", "PRT00001") == [
-        "PRD001",
-        "ASM0001",
-        "ASM0002",
-        "PRT00001",
-    ]
+
+    def down(node_id: str) -> set[str]:
+        """Children of a node: one step down the BOM, following arrows."""
+        return {
+            n["id"] for n in graph.neighbors(node_id, edge_type="bom", direction="out")
+        }
+
+    assert "ASM0001" in down("PRD001")
+    assert "ASM0002" in down("ASM0001")
+    assert "PRT00001" in down("ASM0002")
+
+
+def test_path_finds_a_shortest_link_but_ties_may_route_differently() -> None:
+    """Graph.path ignores arrow direction and returns ONE shortest chain. Here two
+    3-step chains tie: through the assemblies, or through the shared supplier
+    (PRD001 -> PRT00002 -> SUP001 -> PRT00001). Which one comes back can change
+    from run to run (contract/graph.py), so only the length is checked: path()
+    means "linked", never "used in"."""
+    path = Graph(run().graph).path("PRD001", "PRT00001")
+    assert len(path) == 4 and path[0] == "PRD001" and path[-1] == "PRT00001"
+    assert path in (
+        ["PRD001", "ASM0001", "ASM0002", "PRT00001"],
+        ["PRD001", "PRT00002", "SUP001", "PRT00001"],
+    )
 
 
 def test_sibling_link_only_between_paired_families() -> None:
@@ -261,7 +280,7 @@ def test_as_tools_find_neighbors_and_path_work_on_the_output() -> None:
         ("SUP001", "supplied_by"),
     }
 
-    # Here the shortest path happens to be the where-used route (part -> product
+    # Here the only shortest path is the where-used route (part -> product
     # -> line -> plant). On real data path() may shortcut through a family node,
     # so it means "linked", not "used at": see DESIGN.md section 2, block 3.
     path = tools["graph_path"].fn(PathArgs(source="PRT00004", target="PL2"))
@@ -296,8 +315,14 @@ def test_bom_part_missing_from_catalogue_is_still_a_node() -> None:
 
 
 def test_same_data_gives_the_same_graph() -> None:
-    """Nodes and edges are sorted: two runs on the same data are identical."""
-    assert run().model_dump() == run().model_dump()
+    """Nodes are sorted by (type, id) and edges by (source, target, type), so
+    two runs on the same data give identical output."""
+    out = run()
+    assert out.model_dump() == run().model_dump()
+    rank = {t: i for i, t in enumerate(out.node_counts)}  # node types, in order
+    node_keys = [(rank[n.type], n.id) for n in out.graph.nodes]
+    edge_keys = [(e.source, e.target, e.type) for e in out.graph.edges]
+    assert node_keys == sorted(node_keys) and edge_keys == sorted(edge_keys)
 
 
 def test_bad_sibling_pair_setting_is_refused() -> None:
