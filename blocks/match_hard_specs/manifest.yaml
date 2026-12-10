@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: match_hard_specs
+version: 1.0.0
+description: >
+  Checks substitute parts against an original part's hard specifications and
+  ranks qualifying parts by cost, lead time including recertification, and part ID.
+  Returns the top choice, single-spec near-misses, and uncertain readings.
+use_when:
+  - Parsed part specifications and catalogue data are available for a substitute search.
+not_for:
+  - Extracting specifications from free text or approving a substitute.
+inputs:
+  - name: events
+    type: list[MatchEvent]
+    description: Event ID, original part ID, and the union of required certifications from where-used tracing.
+outputs:
+  - name: events
+    type: list[EventMatch]
+    description: Ranked passes, top choice, single-spec near-misses, and unsure part IDs for each event.
+data_needed:
+  - clean.parts with part ID, family, status, unit cost, and lead time
+  - clean.part_specs with canonical dimensions, tolerance, rating, material, certifications, and reading status
+  - meta.json params.recert_days
+writes:
+  - clean.candidates
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  rounding_dp:
+    default: 6
+    description: Decimal places used for both ratings after conversion to the original rating unit.
