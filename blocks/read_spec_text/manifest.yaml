@@ -1,12 +1,15 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 name: read_spec_text
-version: 1.0.0
+version: 1.1.0
 description: >
   Extracts canonical part specifications (dimensions, tolerance, rating, material,
   certifications) from screened catalogue spec texts and cites the source row.
-  Reads screen_untrusted_text's safe_text, never raw supplier text; structured
-  layouts are read by rules, free-form texts by the model only when allowed, and
-  never when the screen's reasons show a likely planted instruction. Writes
+  Reads screen_untrusted_text's safe_text, never raw supplier text. Rules read
+  both the structured layouts (S1-S4) and free-form texts written with the fixed
+  vocabulary (devices F1-F6); anything ambiguous is left unread, never guessed.
+  The model is only a fallback for what the rules cannot read, when allowed, and
+  never for a part whose screen reasons show a likely planted instruction (rules
+  may still read its safe_text; text_flagged marks it for a person). Writes
   clean.part_specs, one row per part, for hard-spec matching.
 use_when:
   - A catalogue contains manufacturing specifications in the agreed S1–S4 or free-form styles.
@@ -28,7 +31,10 @@ needs_approval: false
 settings:
   method:
     default: rules
-    description: S1–S4 rules only, or rules+model for free-form when a model is configured.
+    description: rules only, or rules+model (the model reads free-form texts the rules could not read) when a model is configured.
+  free_form_rules:
+    default: true
+    description: Read free-form texts by rules first (fixed vocabulary, devices F1-F6). false = only the model reads free-form texts (for the rules-vs-AI experiment).
   max_model_parts:
     default: 0
     description: Maximum free-form parts submitted to the model, including parts that need repair.
