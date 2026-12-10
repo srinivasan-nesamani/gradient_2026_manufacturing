@@ -1,5 +1,11 @@
-"""Match and rank substitute parts using the Statement 4 hard-spec rules."""
+"""Match and rank substitute parts using the Statement 4 hard-spec rules.
 
+Reads clean.parts_catalogue (family, status, cost, lead time) and clean.part_specs
+(written by read_spec_text). Its `events` input is trace_where_used's output
+`events`, field for field: wire it as `events: $where_used.events`.
+"""
+
+from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Literal
 
@@ -41,12 +47,36 @@ UNITS = {
 }
 
 
+# The event shape trace_where_used outputs, copied field for field (blocks never
+# import each other). Only event_id, part_id and required_certifications are used.
+class ProductUse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: str
+    depth: int
+    affected: bool
+
+
+class AffectedLine(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    line_id: str
+    plant_id: str
+    first_batch_no: int
+    batches: int
+
+
 class MatchEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     event_id: str
     part_id: str
-    required_certs: list[str]
+    from_date: date
+    products: list[ProductUse]
+    lines: list[AffectedLine]
+    required_certifications: list[str]  # union over all products using the part
+    batches: int
+    problems: list[str]
 
 
 class MatchHardSpecsInput(BaseModel):
@@ -203,7 +233,7 @@ class MatchHardSpecs(Block[MatchHardSpecsInput, MatchHardSpecsOutput]):
             Part.model_validate(row)
             for row in ctx.store.query(
                 "SELECT part_id, part_family, status, unit_cost, lead_time_days "
-                "FROM clean.parts ORDER BY part_id"
+                "FROM clean.parts_catalogue ORDER BY part_id"
             )
         ]
         parts = {part.part_id: part for part in catalogue}
@@ -219,7 +249,7 @@ class MatchHardSpecs(Block[MatchHardSpecsInput, MatchHardSpecsOutput]):
             original_part = parts[event.part_id]
             family = original_part.part_family
             original = specs.get(event.part_id)
-            required = set(event.required_certs)
+            required = set(event.required_certifications)
             result = EventMatch(event_id=event.event_id)
             # Same tuple ordering as the independent checker.
             qualifying: list[tuple[Decimal, int, str, bool]] = []

@@ -1,4 +1,13 @@
-"""Extract canonical specifications from the CSV-backed parts catalogue."""
+"""Extract canonical specifications from screened catalogue spec texts.
+
+Reads clean.part_text_safe (screen_untrusted_text's safe_text, flag and reasons)
+joined with clean.parts_catalogue (family, original text), so it never reads raw
+supplier text. Structured texts (S1-S4) are read by rules; free-form texts go to
+the model only when allowed, and never when the screen's reasons carry a code in
+`no_model_reason_codes` (default blocklist, part_id: a likely planted
+instruction). Writes clean.part_specs, one row per part, for match_hard_specs,
+and also returns the same results as the `specs` output.
+"""
 
 from __future__ import annotations
 
@@ -192,6 +201,9 @@ class ReadSpecTextSettings(BaseModel):
 
     method: Literal["rules", "rules+model"] = "rules"
     max_model_parts: int = Field(default=0, ge=0, strict=True)
+    no_model_reason_codes: list[str] = Field(
+        default_factory=lambda: ["blocklist", "part_id"]
+    )
 
 
 class CatalogueRow(BaseModel):
@@ -199,7 +211,11 @@ class CatalogueRow(BaseModel):
 
     part_id: str = Field(pattern=r"^PRT[0-9]{5}$")
     part_family: str | None
-    spec_text: str | None
+    spec_text: str | None  # the screened safe_text: what this block reads
+    original_text: str | None = None  # the catalogue's spec_text, for evidence
+    screened: bool = True  # False: no clean.part_text_safe row for this part
+    flagged: bool = False
+    reason_codes: list[str] = Field(default_factory=list)
 
 
 class SpecFields(BaseModel):
@@ -286,7 +302,14 @@ def _canonical_fields(
 
 def _catalogue_rows(ctx: BlockContext) -> tuple[list[CatalogueRow], set[str]]:
     rows = ctx.store.query(
-        "SELECT part_id, part_family, spec_text FROM raw.parts_catalogue ORDER BY part_id"
+        "SELECT c.part_id, c.part_family, s.safe_text AS spec_text, "
+        "c.spec_text AS original_text, s.part_id IS NOT NULL AS screened, "
+        "coalesce(s.flagged, false) AS flagged, "
+        "list_transform(coalesce(s.reasons, []::VARCHAR[]), "
+        "lambda r: split_part(r, ':', 1)) AS reason_codes "
+        "FROM clean.parts_catalogue c "
+        "LEFT JOIN clean.part_text_safe s ON s.part_id = c.part_id "
+        "ORDER BY c.part_id"
     )
     by_id: dict[str, CatalogueRow] = {}
     malformed: set[str] = set()
@@ -518,6 +541,87 @@ def _extract_free_form(ctx: BlockContext, text: str, family: str) -> SpecFields:
     return _free_form_fields(response.parsed, text, family)
 
 
+# clean.part_specs: one row per part, in the shape match_hard_specs reads.
+PART_SPECS = "clean.part_specs"
+READ_BY = {"rule": "rules", "model": "ai", "failed": "failed"}
+SPEC_FIELDS = ["dimensions", "tolerance", "rating", "material", "certs"]
+_LIST_SEP = "\n"  # never inside a family, material or certification name
+
+
+def _spec_row(spec: ParsedPartSpec, flagged: bool) -> dict[str, object]:
+    """One clean.part_specs row as text; _write_part_specs casts the types."""
+    f = spec.fields
+    return {
+        "part_id": spec.part_id,
+        "part_family": spec.part_family,
+        "layout": spec.style,
+        "dimensions": None
+        if f is None
+        else json.dumps({k: str(v) for k, v in f.dims_mm.items()}),
+        "tolerance": None if f is None else str(f.tol_mm),
+        "rating_value": None if f is None else str(f.rating),
+        "rating_unit": None if f is None else f.rating_unit,
+        "rating_kind": None if f is None else f.rating_kind,
+        "material": None if f is None else f.material,
+        "certs": None if f is None else _LIST_SEP.join(f.certs),
+        "read_by": READ_BY[spec.parsed_by],
+        "confidence": None if spec.confidence is None else str(spec.confidence),
+        "missing_fields": _LIST_SEP.join(SPEC_FIELDS if f is None else []),
+        "failure_reason": spec.failure_reason,
+        "text_flagged": flagged,
+    }
+
+
+def _write_part_specs(ctx: BlockContext, rows: list[dict[str, object]]) -> None:
+    """Write rows as text, then let DuckDB cast them to their real types."""
+    if rows:
+        ctx.store.write(PART_SPECS, rows)
+        source = PART_SPECS
+    else:
+        source = (
+            "(SELECT NULL::VARCHAR AS part_id, NULL::VARCHAR AS part_family, "
+            "NULL::VARCHAR AS layout, NULL::VARCHAR AS dimensions, "
+            "NULL::VARCHAR AS tolerance, NULL::VARCHAR AS rating_value, "
+            "NULL::VARCHAR AS rating_unit, NULL::VARCHAR AS rating_kind, "
+            "NULL::VARCHAR AS material, NULL::VARCHAR AS certs, "
+            "NULL::VARCHAR AS read_by, NULL::VARCHAR AS confidence, "
+            "''::VARCHAR AS missing_fields, NULL::VARCHAR AS failure_reason, "
+            "false AS text_flagged WHERE false)"
+        )
+
+    def as_list(column: str) -> str:
+        return (
+            f"CASE WHEN {column} IS NULL THEN NULL WHEN {column} = '' "
+            f"THEN []::VARCHAR[] ELSE string_split({column}, chr(10)) END"
+        )
+
+    ctx.store.write_query(
+        PART_SPECS,
+        f"""SELECT part_id::VARCHAR AS part_id, part_family::VARCHAR AS part_family,
+            layout::VARCHAR AS layout,
+            CAST(CAST(dimensions AS JSON) AS MAP(VARCHAR, DECIMAL(10,2))) AS dimensions,
+            tolerance::DECIMAL(10,2) AS tolerance,
+            rating_value::DECIMAL(18,3) AS rating_value,
+            rating_unit::VARCHAR AS rating_unit, rating_kind::VARCHAR AS rating_kind,
+            material::VARCHAR AS material, {as_list("certs")} AS certs,
+            read_by::VARCHAR AS read_by, confidence::DOUBLE AS confidence,
+            {as_list("missing_fields")} AS missing_fields,
+            failure_reason::VARCHAR AS failure_reason,
+            text_flagged::BOOLEAN AS text_flagged
+            FROM {source} ORDER BY part_id""",
+    )
+
+
+def _quote(row: CatalogueRow, malformed: set[str]) -> str | None:
+    """Evidence quote: the screened text when it is a verbatim piece of the
+    catalogue's spec_text (SCHEMA 8), else None. Never the removed attack text."""
+    text = row.spec_text
+    if row.part_id in malformed or not text:
+        return None
+    original = row.original_text or ""
+    return text if text in original else None
+
+
 class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
     name = "read_spec_text"
     input_model = ReadSpecTextInput
@@ -532,14 +636,20 @@ class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
         outcomes: list[ParsedPartSpec] = []
         model_parts = 0
         budget_exhausted = False
+        no_model = set(settings.no_model_reason_codes)
+        flags: dict[str, bool] = {}
         for row in rows:
             text, family = row.spec_text, row.part_family
+            flags[row.part_id] = row.flagged
+            attack_codes = sorted(no_model & set(row.reason_codes))
             style: Style | None = None
             method: Method = "failed"
             reason: str | None = None
             fields: SpecFields | None = None
             if row.part_id in malformed:
                 reason = "Duplicate part identifier or malformed catalogue row"
+            elif not row.screened:
+                reason = "No screened text: run screen_untrusted_text first"
             elif family is None or family not in FAMILY:
                 reason = "Unknown or missing part family"
             elif text is None or not text.strip():
@@ -556,7 +666,13 @@ class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
                     reason = f"Malformed or invalid {style} specification"
             else:
                 style = "free_form"
-                if UNSUPPORTED_QUALIFIER.search(text.replace("plus or minus", "")):
+                if attack_codes:
+                    reason = (
+                        "Flagged by screen_untrusted_text ("
+                        + ", ".join(attack_codes)
+                        + "): not sent to the model; needs a human check"
+                    )
+                elif UNSUPPORTED_QUALIFIER.search(text.replace("plus or minus", "")):
                     reason = "Potentially ambiguous or qualified specification"
                 elif settings.method == "rules" or ctx.model is None:
                     reason = "Free-form extraction requires an enabled model"
@@ -599,7 +715,7 @@ class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
                         Evidence(
                             source=CATALOGUE,
                             id=row.part_id,
-                            quote=None if row.part_id in malformed else text or None,
+                            quote=_quote(row, malformed),
                         )
                     ],
                 )
@@ -612,8 +728,12 @@ class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
         budget = sum(
             spec.failure_reason == "Model budget exhausted" for spec in outcomes
         )
+        _write_part_specs(
+            ctx, [_spec_row(spec, flags.get(spec.part_id, False)) for spec in outcomes]
+        )
         ctx.note(
             f"Parsed {counts['rule']} by rule and {counts['model']} by model. "
-            f"Unresolved: {counts['failed']} ({capped} capped, {budget} budget)."
+            f"Unresolved: {counts['failed']} ({capped} capped, {budget} budget). "
+            f"Wrote {len(outcomes)} rows to {PART_SPECS}."
         )
         return ctx.result(ReadSpecTextOutput(specs=outcomes))

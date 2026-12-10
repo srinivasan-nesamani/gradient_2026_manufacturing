@@ -1,9 +1,18 @@
+"""Behaviour tests for match_hard_specs.
+
+The fixtures use the real upstream shapes: clean.parts_catalogue as load_data
+writes it, clean.part_specs as read_spec_text writes it, and an event exactly as
+trace_where_used outputs it (passed in the use case as $where_used.events).
+"""
+
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
+
+import pytest
+from pydantic import ValidationError
 
 from blocks.match_hard_specs.block import (
     EventMatch,
-    MatchEvent,
     MatchHardSpecs,
     MatchHardSpecsInput,
 )
@@ -27,9 +36,11 @@ def part(
     return {
         "part_id": part_id,
         "part_family": family,
-        "status": status,
-        "unit_cost": cost,
+        "supplier_id": "SUP001",
         "lead_time_days": lead,
+        "unit_cost": cost,
+        "status": status,
+        "spec_text": "not read by this block",
     }
 
 
@@ -45,14 +56,33 @@ def spec(
 ) -> dict[str, str | float]:
     return {
         "part_id": part_id,
+        "part_family": "ball_bearing",
+        "layout": "S1",
         "bore": bore,
         "tolerance": tolerance,
         "rating_value": value,
         "rating_unit": unit,
+        "rating_kind": "load",
         "material": "chrome steel",
         "certs": certs,
         "read_by": read_by,
         "confidence": 1.0,
+    }
+
+
+def where_used_event(required: list[str]) -> dict[str, Any]:
+    """One event exactly as trace_where_used outputs it (all its fields)."""
+    return {
+        "event_id": "EV01",
+        "part_id": ORIGINAL,
+        "from_date": "2027-08-27",
+        "products": [{"product_id": "PRD001", "depth": 2, "affected": True}],
+        "lines": [
+            {"line_id": "L01", "plant_id": "PL1", "first_batch_no": 3, "batches": 9}
+        ],
+        "required_certifications": required,
+        "batches": 9,
+        "problems": [],
     }
 
 
@@ -69,21 +99,26 @@ def run(
     )
     store.load_rows("raw.fixture_specs", [orig_spec or spec(ORIGINAL), *specs])
     store.write_query(
-        "clean.parts",
-        "SELECT * REPLACE (unit_cost::DECIMAL(12,2) AS unit_cost) FROM raw.fixture_parts",
+        "clean.parts_catalogue",
+        "SELECT * REPLACE (unit_cost::DECIMAL(12,2) AS unit_cost, "
+        "lead_time_days::BIGINT AS lead_time_days) FROM raw.fixture_parts",
     )
+    # The columns read_spec_text writes (it uses DECIMAL(10,2) and DECIMAL(18,3);
+    # wider types here let the boundary tests use finer values).
     store.write_query(
         "clean.part_specs",
-        """SELECT part_id, read_by, confidence,
+        """SELECT part_id, part_family, layout,
             MAP {'bore': bore::DECIMAL(18,8), 'outer diameter': 20, 'width': 5}
                 AS dimensions,
             tolerance::DECIMAL(18,8) AS tolerance,
-            rating_value::DECIMAL(18,12) AS rating_value, rating_unit, material,
-            string_split(certs, '|') AS certs
+            rating_value::DECIMAL(18,12) AS rating_value, rating_unit, rating_kind,
+            material, string_split(certs, '|') AS certs, read_by,
+            confidence::DOUBLE AS confidence, []::VARCHAR[] AS missing_fields,
+            NULL::VARCHAR AS failure_reason, false AS text_flagged
             FROM raw.fixture_specs""",
     )
-    inputs = MatchHardSpecsInput(
-        events=[MatchEvent(event_id="EV01", part_id=ORIGINAL, required_certs=["RoHS"])]
+    inputs = MatchHardSpecsInput.model_validate(
+        {"events": [where_used_event(["RoHS"])]}
     )
     result = MatchHardSpecs().run(inputs, make_context(store=store, dry_run=True))
     return result.output.events[0], store
@@ -213,3 +248,15 @@ def test_failed_readings_are_unsure() -> None:
         assert store.query("SELECT rating, rank, verdict FROM clean.candidates") == [
             {"rating": None, "rank": None, "verdict": "unsure"},
         ]
+
+
+def test_event_must_have_trace_where_used_fields() -> None:
+    """The input is trace_where_used's event shape: the old short form with
+    required_certs is refused, and unknown extra fields are refused too."""
+    good = where_used_event(["RoHS"])
+    assert MatchHardSpecsInput.model_validate({"events": [good]})
+    old = {"event_id": "EV01", "part_id": ORIGINAL, "required_certs": ["RoHS"]}
+    with pytest.raises(ValidationError):
+        MatchHardSpecsInput.model_validate({"events": [old]})
+    with pytest.raises(ValidationError):
+        MatchHardSpecsInput.model_validate({"events": [{**good, "surprise": 1}]})

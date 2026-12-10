@@ -31,6 +31,15 @@ steps:
   - id: screened
     block: screen_untrusted_text
 
+  # Stage 3: read every screened spec text (rules; model only if allowed) -> clean.part_specs.
+  - id: specs
+    block: read_spec_text
+
+  # Stage 3: hard-spec check and ranking per event -> clean.candidates.
+  - id: candidates
+    block: match_hard_specs
+    inputs: {events: $where_used.events}
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results: {}

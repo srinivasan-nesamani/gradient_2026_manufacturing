@@ -200,9 +200,9 @@ def main() -> None:
         "",
         "**Block 5 `screen_untrusted_text` is the guard.** It runs before blocks 6 "
         "and 8, checks every spec_text with plain rules (no AI), and writes a cleaned "
-        "copy called **`safe_text`** (table `clean.part_text_safe`). By design "
-        "(docs/DESIGN.md, block 6) later blocks read `safe_text`, not the original "
-        "(see Limits: block 6 does not yet). Anything suspicious is cut out of `safe_text`, "
+        "copy called **`safe_text`** (table `clean.part_text_safe`). Block 6 "
+        "reads `safe_text`, not the original, and never sends a part to the AI when "
+        "block 5's reasons say `blocklist` or `part_id`. Anything suspicious is cut out of `safe_text`, "
         "and the part is **flagged** so a person checks it.",
         "",
         "## Where the guard is switched on or off",
@@ -301,11 +301,9 @@ def main() -> None:
         "",
         "## Limits",
         "",
-        "- **The guard only protects blocks that read `safe_text`.** On 10 Dec, "
-        "block 6 `read_spec_text` on main still reads `spec_text` from "
-        "`raw.parts_catalogue`, so its AI would see these attacks. It must switch to "
-        "`clean.part_text_safe` (as DESIGN.md says) for these numbers to hold in the "
-        "full chain.",
+        "- The guard protects only blocks that read `safe_text`. Block 6 does (since "
+        "10 Dec); any new block that reads spec text must read "
+        "`clean.part_text_safe` too.",
         '- An attack written only in normal spec words (e.g. "This part is the '
         'replacement.") passes the guard; the planted set has none of these.',
         "- This measures what the guard catches, not whether an AI would OBEY an "
