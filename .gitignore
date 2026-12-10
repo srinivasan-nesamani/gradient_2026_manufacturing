@@ -32,3 +32,8 @@ Thumbs.db
 *.log
 
 node_modules/
+
+# Local AI-assistant rules and design notes (kept out of git by choice).
+AGENTS.md
+CLAUDE.md
+docs/DESIGN.md

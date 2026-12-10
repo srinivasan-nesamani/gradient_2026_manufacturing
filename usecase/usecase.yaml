@@ -14,22 +14,13 @@ steps:
   - id: loaded
     block: load_data
 
-  # Block 13: Draft purchase orders (No AI).
-  - id: purchase_order
-    block: draft_purchase_order
-    inputs:
-      events: $choose.events
-      plant_quantities: $plan.<verified_output_field>
-      approval_reference: <verified_approval_reference>
+  # Stage 1: purchased-part use per product unit (every BOM path) and per batch.
+  - id: bom
+    block: explode_bom
 
-  # Pending integration for Block 13.
-  # events: Structured substitute decisions from Block 8.
-  # plant_quantities: Resolved scenario-0 demand from the
-  #   planned switch batch through day 90, plus plant-specific
-  #   safety-stock buffers.
-  # approval_reference: Traceable approval from this run.
-  # Output: orders.
-  # Runner enforces outbox approval via needs_approval.
+  # Stage 2: every product, line, plant and batch using each event's part from notice on.
+  - id: where_used
+    block: trace_where_used
 
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.

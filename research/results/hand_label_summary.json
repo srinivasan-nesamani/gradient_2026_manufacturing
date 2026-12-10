@@ -1,0 +1,27 @@
+{
+  "statement": 4,
+  "seed": 42,
+  "method": "Exact label comparison",
+  "labeling_method": "Human labeling with AI assistance",
+  "overall": {
+    "total_records": 100,
+    "matching_labels": 100,
+    "mismatched_labels": 0,
+    "agreement_pct": 100.0,
+    "disagreement_pct": 0.0
+  },
+  "structured": {
+    "total_records": 60,
+    "matching_labels": 60,
+    "mismatched_labels": 0,
+    "agreement_pct": 100.0,
+    "disagreement_pct": 0.0
+  },
+  "free_form": {
+    "total_records": 40,
+    "matching_labels": 40,
+    "mismatched_labels": 0,
+    "agreement_pct": 100.0,
+    "disagreement_pct": 0.0
+  }
+}
