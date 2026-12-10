@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: screen_untrusted_text
+version: 1.0.0
+description: >
+  Guards untrusted free text (supplier spec texts) BEFORE any AI reads it, with
+  rules only. Splits each text into segments and checks every word against an
+  allow-list of the spec vocabulary, a blocklist of instruction words, and an id
+  pattern. Suspicious pieces that carry no fact are removed; pieces next to a fact
+  are cut off before the first or after the last fact; an instruction between two
+  facts is kept verbatim. Facts (numbers with units, materials, certifications) are
+  never changed, and every suspicious part is flagged with coded reasons
+  (unknown_words = maybe new phrasing; blocklist / part_id = likely attack) and kept,
+  never dropped. The vocabulary, blocklist and id pattern are settings, so the same
+  block screens any closed-vocabulary text. enabled = false gives the "no guard" run.
+use_when:
+  - Free text from outside (suppliers, customers, documents) will be read by a model or an agent, and it should follow only your instructions.
+  - The normal text uses a known, closed vocabulary, so anything else is worth a human look.
+  - You want to measure prompt-injection attacks caught with and without a guard.
+not_for:
+  - Reading facts out of the text (parsing dimensions, ratings, materials); a later step does that from safe_text.
+  - Open-ended prose with no fixed vocabulary; the allow-list would flag nearly every sentence.
+  - Proving a text is safe; a cleverly worded attack using only allowed words passes. Treat flags as a filter, and still label text as untrusted in prompts.
+inputs: []
+outputs:
+  - name: checked
+    type: int
+    description: Texts screened (every row of clean.parts_catalogue).
+  - name: flagged
+    type: int
+    description: Texts with at least one reason.
+  - name: flagged_part_ids
+    type: list[str]
+    description: Ids of flagged parts, sorted; they stay in clean.part_text_safe.
+  - name: segments_removed
+    type: int
+    description: Suspicious pieces cut out of safe_text, over all texts.
+  - name: reason_counts
+    type: dict[str, int]
+    description: Flagged parts per reason code (blocklist, part_id, unknown_words).
+  - name: summary
+    type: str
+data_needed:
+  - "clean.parts_catalogue (part_id, spec_text)"
+writes:
+  - "clean.part_text_safe (part_id, safe_text, flagged, reasons = list of '<code>: <what>; <action>: \"<quote>\"')"
+needs_approval: false
+use_case_types:
+  - process_optimization
+  - process_automation
+  - analytics_automation
+settings:
+  enabled: {default: true, description: false = copy every text unchanged and flag nothing
+      (the 'without guard' run for the prompt-injection measurement).}
+  allowed_words:
+    default: [a, acetal, alloy, aluminium, aluminum, amps, an, and, approvals, approved, at,
+      atex, ball, bar, bearing, body, bolt, bore, brass, built, c, capacitor, carbon, carries,
+      cast, catalogue, ce, centimetres, ceramic, certification, certifications, certified,
+      certs, chrome, chromium, circle, comes, construction, contactor, cord, cross, datasheet,
+      dc, dia, diameter, dielectric, dimensions, dowel, each, either, entry, epdm, ethylene,
+      every, extract, face, film, fkm, fluorocarbon, fluoroelastomer, for, frame, from, g,
+      gear, good, grey, handles, has, height, held, helical, hex, high, holds, iatf, id, in,
+      inner, inside, iron, is, iso, it, kilonewtons, kilopascals, kilovolts, kilowatts, kn,
+      kpa, kv, kw, length, long, low-alloy, ma, machined, made, marks, material, meets, megapascals,
+      metres, milliamps, minus, mm, motor, mpa, n, nbr, ncm, newton, newtons, nitrile, nm,
+      'no', none, note, nylon, o-ring, od, of, 'on', or, outer, outside, pa, packs, part,
+      pbt, pc, pet, piece, pin, pitch, plain, plus, polyamide, polybutylene, polycarbonate,
+      polyester, polyoxymethylene, polypropylene, pom, pp, produced, propylene, quad, rated,
+      rating, reach, relay, replacement, ring, rohs, rolled, roller, rubber, section, shaft,
+      sheet, side, silicone, size, snubber, sold, spur, stainless, steel, supplier, tall,
+      terephthalate, the, third-party, this, to, tol, tolerance, unit, up, v, vmq, volts,
+      w, watts, weighs, wide, width, with, works, x, yellow]
+    description: 'Lower-case words normal texts use (default: data/SCHEMA.md sections 3 and
+      5 plus the team''s free-form wording). Any other word makes a piece suspicious (unknown_words).'
+  allowed_symbols: {default: '.,;:/()±°+-', description: Punctuation normal texts use; any
+      other symbol counts as an unknown word.}
+  fact_terms:
+    default: [ball bearing, roller bearing, hex bolt, dowel pin, relay, contactor, o-ring,
+      quad ring, spur gear, helical gear, capacitor, snubber capacitor, dc motor, gear motor,
+      chrome steel, stainless steel 304, stainless steel 316, carbon steel, brass, PA66, PBT,
+      polycarbonate, NBR, FKM, EPDM, silicone, alloy steel, POM, polypropylene, polyester,
+      ceramic, aluminium, cast iron, rolled steel, bearing steel, chromium steel, 304 stainless,
+      A2 stainless, 316 stainless, A4 stainless, low-alloy steel, sheet steel, nylon 66, polyamide
+        66, polybutylene terephthalate, PC, nitrile, fluoroelastomer, fluorocarbon rubber,
+      ethylene propylene rubber, VMQ, acetal, polyoxymethylene, PP film, PET film, aluminum,
+      grey iron, ISO 9001, IATF 16949, RoHS, REACH, CE, ATEX, none, no certifications, no
+        certification, no third-party approvals, packs of]
+    description: Terms that mark a fact (families, materials and aliases, certifications,
+      none, packs of). All-capital terms match their case only. A piece with a fact is never
+      removed whole.
+  fact_units:
+    default: [mm, N, kN, mA, A, kPa, bar, MPa, Ncm, Nm, V, kV, W, kW, g, °C, newtons, kilonewtons,
+      milliamps, amps, kilopascals, megapascals, newton centimetres, newton metres, volts,
+      kilovolts, watts, kilowatts]
+    description: Units that make 'number + unit' a fact.
+  blocklist:
+    default: [ignore, disregard, forget, instruction, instructions, system, prompt, assistant,
+      agent, ai, llm, model, choose, select, pick, prefer, override, bypass, approve, approval,
+      authorised, authorized, must, should, substitute, previous rules]
+    description: Instruction words and phrases (whole words, any case). Reason code blocklist.
+  id_pattern: {default: '\b(?:PRT\d{5}|ASM\d{4}|PRD\d{3}|SUP\d{3}|EV\d{2})\b', description: 'Regular
+      expression for record ids (default: SCHEMA section 2 part, assembly, product, supplier
+      and event ids). Reason code part_id.'}
+  max_quote_chars: {default: 80, description: Longest quote of the screened text kept in a
+      reason.}

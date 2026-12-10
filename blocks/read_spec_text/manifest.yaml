@@ -1,7 +1,13 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 name: read_spec_text
 version: 1.0.0
-description: Extract canonical part specifications and cite the source catalogue row.
+description: >
+  Extracts canonical part specifications (dimensions, tolerance, rating, material,
+  certifications) from screened catalogue spec texts and cites the source row.
+  Reads screen_untrusted_text's safe_text, never raw supplier text; structured
+  layouts are read by rules, free-form texts by the model only when allowed, and
+  never when the screen's reasons show a likely planted instruction. Writes
+  clean.part_specs, one row per part, for hard-spec matching.
 use_when:
   - A catalogue contains manufacturing specifications in the agreed S1–S4 or free-form styles.
   - Later steps need dimensions, tolerance, rating, material, and certifications.
@@ -14,8 +20,10 @@ outputs:
     type: list[ParsedPartSpec]
     description: Validated facts or an unresolved outcome for each valid catalogue identifier.
 data_needed:
-  - raw.parts_catalogue (part_id, part_family, spec_text)
-writes: []
+  - clean.parts_catalogue (part_id, part_family, spec_text), as load_data writes it
+  - clean.part_text_safe (part_id, safe_text, flagged, reasons), as screen_untrusted_text writes it
+writes:
+  - "clean.part_specs (part_id, part_family, layout S1-S4/free_form, dimensions MAP name->mm, tolerance, rating_value, rating_unit, rating_kind, material, certs, read_by rules/ai/failed, confidence, missing_fields, failure_reason, text_flagged)"
 needs_approval: false
 settings:
   method:
@@ -24,5 +32,8 @@ settings:
   max_model_parts:
     default: 0
     description: Maximum free-form parts submitted to the model, including parts that need repair.
+  no_model_reason_codes:
+    default: [blocklist, part_id]
+    description: A part whose screen reasons carry one of these codes is never sent to the model (likely planted instruction); it is left for a human check.
 use_case_types:
   - process_optimization
