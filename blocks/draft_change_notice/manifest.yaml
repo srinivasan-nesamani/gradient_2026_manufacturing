@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: draft_change_notice
+version: 1.0.0
+description: Drafts one Markdown change notice for each event and affected production line with a selected substitute.
+use_when:
+  - A manufacturing workflow has structured substitute decisions and original switchover plans.
+not_for:
+  - Selecting substitutes, interpreting specifications, or replacing a plan with a scenario result.
+inputs:
+  - name: events
+    type: list[NoticeEvent]
+    description: Projection of substitute decisions with event_id, substitute, needs_recert, evidence and decided_by.
+  - name: planned_switches
+    type: list[PlannedSwitch]
+    description: Projection of affected lines and their initial plan with event_id, line_id and nullable planned_switch_batch.
+  - name: approval_reference
+    type: str
+    description: Traceable approval reference supplied by the workflow. The runner enforces approval independently.
+outputs:
+  - name: notices
+    type: list[str]
+    description: Outbox filenames planned or drafted during this run.
+data_needed:
+  - clean.discontinuations, clean.schedule, clean.lines, and clean tables referenced by the supplied evidence
+  - meta.json params.recert_days for substitutes requiring recertification
+writes:
+  - outbox/change_notice_<event>_<line>.md
+needs_approval: true
+use_case_types:
+  - process_optimization
+settings: {}
