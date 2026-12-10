@@ -3,7 +3,7 @@
 Shows, per part that matters for the event, what each upstream block decided:
 was its spec text flagged by the screen (5), who read it (6: rules / AI /
 failed and why), the hard-spec verdict (7), and its role in the final choice (8:
-top choice, checked by the agent, concern, near-miss). Built from the step
+top choice, checked by the agent, agent-read fields re-checked by code, near-miss). Built from the step
 outputs of one run, so it needs no extra tables.
 
     uv run python -m research.tools.show_run data/out/s42 --event EV03
@@ -60,7 +60,7 @@ def event_lineage(
     unsure = list(match.get("unsure", []))
     agent = choice.get("agent") or {}
     checked = list(agent.get("checked_parts", []))
-    concern = set(agent.get("concern_parts", []))
+    proposed = set(agent.get("proposals_used", []))
     top = (match.get("top_choice") or {}).get("part_id")
 
     # the parts worth showing, in order of importance, no duplicates
@@ -102,8 +102,10 @@ def event_lineage(
             roles.append(
                 f"SUBSTITUTE ({choice.get('status')}, {choice.get('decided_by')})"
             )
-        if p in checked:
-            roles.append("agent: CONCERN" if p in concern else "agent: checked")
+        if p in proposed:
+            roles.append("agent: fields read, re-checked by code")
+        elif p in checked:
+            roles.append("agent: checked")
         if p in rejected:
             roles.append("near-miss, info")
         return "; ".join(roles)

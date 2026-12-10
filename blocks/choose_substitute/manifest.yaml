@@ -1,26 +1,31 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 name: choose_substitute
-version: 0.2.0
+version: 0.4.0
 description: >
   Confirms one substitute part per discontinuation event from a hard-spec
-  checker's ranked passes (its top choice; never re-ranked), or none when no part
-  qualifies. Writes one results record per event with the substitute, whether it
-  needs recertification, the single-spec near-misses, and evidence ids (event row,
+  checker's ranked passes (its top choice), or none when no part qualifies.
+  Writes one results record per event with the substitute, whether it needs
+  recertification, the single-spec near-misses, and evidence ids (event row,
   catalogue rows of the original, the substitute and every near-miss). Marks an
   event "needs_person" when nothing qualifies or the chosen part's spec text was
-  flagged by the injection screen. Optional agent (use_agent, needs a model): only
-  for events where a part the checker could not judge is cheaper than the top
-  choice; it reads those parts through id-only tools and confirms or raises a
-  concern (then a person checks). A code self-check refuses any other substitute,
-  so the agent never changes the pick. The agent stops on an answer, the step cap,
-  the per-event budget, a repeated call or a model error.
+  flagged by the injection screen. Optional agent (use_agent, needs a model): on
+  every event (agent_scope all) or only where a part the checker could not read
+  is cheaper than the top choice (agent_scope unclear). It reads parts through
+  id-only tools, confirms or questions the pick, writes short reasons with
+  evidence ids, and for unreadable parts proposes spec fields in a fixed schema.
+  Code re-checks those fields with the same hard-spec rule, re-ranks, and
+  refuses any substitute that is not code's top choice (one retry, then a
+  person). The agent stops on an answer, the step cap, the per-event budget, a
+  repeated call or a failed self-check (then a person checks, told what was done
+  and what is left); on a model error or when the run's budget is used up, code's
+  choice stands.
 use_when:
   - A ranked list of qualifying substitutes per event exists and a person must approve one pick per event.
   - You need results records with evidence ids and a plain reason for every pick.
-  - Some candidates could not be judged by rules and you want an AI to look at only those, with code keeping the final say.
+  - Some candidates could not be read by rules and you want an AI to read only their text, with code re-checking what it read and keeping the ranking.
 not_for:
-  - Checking hard specs or ranking (match_hard_specs does that; this block trusts its ranking).
-  - Letting an AI pick freely among parts; the agent can only confirm or raise a concern.
+  - Checking hard specs or ranking from scratch (match_hard_specs does that; this block only re-checks parts the checker could not read, with the same rule).
+  - Letting an AI pick freely among parts; the agent can only confirm code's top choice or supply fields that code checks.
   - Planning when to switch, or drafting orders and notices.
 inputs:
   - name: candidates
@@ -35,7 +40,7 @@ inputs:
 outputs:
   - name: events
     type: list[SubstituteChoice]
-    description: "Per event: event_id, substitute (part_id or null), needs_recert, rejected [{part_id, failed_spec}], evidence [{source, id, quote}], decided_by (code / agent / person), status (ok / needs_person), reasons, agent (null unless the agent ran: checked_parts, verdict, concern_parts, stop, steps, tool_calls, cost_usd)."
+    description: "Per event: event_id, substitute (part_id or null), needs_recert, rejected [{part_id, failed_spec}], evidence [{source, id, quote}], decided_by (code / agent / person), status (ok / needs_person), reasons, agent (null unless the agent ran: checked_parts, verdict confirm/question, proposals_used, stop, steps, tool_calls, cost_usd, trace [{step, tool, seconds, cost_usd}])."
   - name: needs_person
     type: int
     description: Events a person must decide.
@@ -44,8 +49,8 @@ outputs:
 data_needed:
   - clean.parts_catalogue (part_id, part_family, status, unit_cost, lead_time_days, spec_text), as load_data writes it
   - clean.part_text_safe (part_id, safe_text), as screen_untrusted_text writes it
-  - clean.part_specs (part_id, text_flagged; all columns for the agent's get_part), as read_spec_text writes it
-  - "agent only: kpi.part_use (explode_bom) and clean.products (load_data) for the trace_where_used tool"
+  - "clean.part_specs (part_id, text_flagged; agent: all columns, for get_part and the code re-check), as read_spec_text writes it"
+  - "agent only: meta.json as_of_date and params.recert_days; kpi.part_use, kpi.batch_part_need (explode_bom), clean.products, clean.schedule, clean.lines (load_data) for the trace_where_used tool"
 writes: []
 needs_approval: false
 use_case_types:
@@ -53,7 +58,10 @@ use_case_types:
 settings:
   use_agent:
     default: false
-    description: Run the agent on unclear events (needs a model; without one code decides). Off by default so runs cost nothing.
+    description: Run the agent (needs a model; without one code decides). Off by default so runs cost nothing.
+  agent_scope:
+    default: unclear
+    description: "unclear = only events where an unsure part is cheaper than the top choice (on the hard test set: 10/10 right, 1 to a person); all = every event with a pass or an unsure part, also writing shortlist reasons on clear events (9/10, 3 to a person: two clear events hit the step cap). See research/block_8/agent/results.md."
   max_steps:
     default: 8
     description: Agent steps per event (one model call + one tool run each); then it stops and a person checks.
@@ -62,10 +70,16 @@ settings:
     description: Model spend allowed per event, checked before each step.
   max_agent_events:
     default: 10
-    description: Most unclear events sent to the agent per run; the rest keep code's choice and are reported as capped.
+    description: Most events sent to the agent per run; the rest keep code's choice and are reported as capped.
   self_check_retries:
     default: 1
-    description: Retries after the code check refuses the agent's substitute; then a person checks.
+    description: Retries after the code self-check refuses the agent's answer; then a person checks.
   observation_chars:
     default: 3000
     description: Longest tool result shown to the agent; longer ones are truncated.
+  rounding_dp:
+    default: 6
+    description: Decimal places for the rating comparison in the code re-check (same as match_hard_specs).
+  max_lines_per_plant:
+    default: 1
+    description: The agent's trace_where_used tool reports a problem above this many affected lines per plant (same as trace_where_used).
