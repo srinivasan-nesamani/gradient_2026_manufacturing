@@ -58,11 +58,18 @@ steps:
     block: plan_switchover
     inputs: {events: $choose.events, where_used: $where_used.events}
 
+  # Stage 5: every simulated morning, move each switch point toward the new best
+  # batch (<= 3 batches a day, no peeking) for all scenarios -> kpi.switch_moves,
+  # kpi.switch_final; switches records with moves.
+  - id: replan
+    block: replan_switchover
+    inputs: {events: $choose.events, plans: $plan.plans, switches: $plan.switches}
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results:
   events: $choose.events
-  switches: $plan.switches   # block 10/11 take over later
+  switches: $replan.switches   # block 11 checks them later
 #  cases: $decide.cases          # each item: id fields + predicted fields + evidence
 # Each step is a block or an approval:
 #

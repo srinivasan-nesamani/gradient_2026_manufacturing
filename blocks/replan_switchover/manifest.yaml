@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: replan_switchover
+version: 1.0.0
+description: >
+  Re-plans, every simulated morning, the batch from which each affected
+  production line switches from a discontinued part to its approved substitute,
+  for every scenario. Starts from the plan made before day 1; each morning it
+  replays the days already run to know the stock left, forecasts use from the
+  scenario rows dated before that day only (mean or max of the last N days, or
+  normal use) and the supplier delay only from the expected arrival date on, finds
+  the best switch batch (fewest stopped batches, then least scrap, then earliest)
+  and moves the switch point toward it by at most a few batches a day, never
+  before the first batch on or after the expected arrival and only to batches
+  that have not run. Records every move with its reason, the final switch point
+  per scenario, and supports rollback to the point as on any date.
+use_when:
+  - A switch plan exists and actual use, defects and supplier delays become known day by day.
+  - You need results switches records with moves that respect daily movement limits.
+not_for:
+  - Making the first plan before day 1 (plan_switchover does that).
+  - Choosing the substitute, or independently checking move limits (check_switch_limits).
+inputs:
+  - name: events
+    type: list[ChosenEvent]
+    description: "choose_substitute's events, field for field; wire as $choose.events. Gives substitute and needs_recert (expected arrival = notice date + lead time + recert days)."
+  - name: plans
+    type: list[LinePlan]
+    description: "plan_switchover's kpi.switch_plan rows; wire as $plan.plans. Gives the affected lines per event and the plan before day 1."
+  - name: switches
+    type: list[SwitchRecord]
+    description: "plan_switchover's switches records; wire as $plan.switches. The start point per event, line and scenario (scenarios re-planned = the ones listed here)."
+outputs:
+  - name: switches
+    type: list[SwitchRecord]
+    description: "results switches records: event_id, line_id, scenario_id, switch_batch_no (final; null = never), moves [{date, from_batch, to_batch}] in date order (first from = the plan, null if none), evidence (stock row, event, final batch, the scenario rows behind each move, the delay row once known)."
+  - name: finals
+    type: list[LineFinal]
+    description: The kpi.switch_final rows.
+  - name: summary
+    type: str
+    description: Records, moves, final points changed, run time (total and per scenario).
+data_needed:
+  - clean.schedule (line_id, batch_no, date, product_id, batch_qty), clean.lines (line_id, plant_id, batch_hours), clean.stock (part_id, plant_id, on_hand, on_order, quality_hold_qty, safety_stock), clean.discontinuations (event_id, part_id, notice_date, last_delivery_date), clean.parts_catalogue (part_id, lead_time_days, unit_cost), clean.scenarios (scenario_id, date, line_id, use_multiplier, defect_rate), clean.scenario_delays (scenario_id, event_id, supplier_delay_days), as load_data writes them
+  - kpi.part_use (product_id, part_id, use_per_unit), as explode_bom writes it
+  - meta.json as_of_date and params.recert_days
+writes:
+  - "kpi.switch_moves (event_id, line_id, scenario_id, date, from_batch, to_batch, reason)"
+  - "kpi.switch_final (event_id, line_id, scenario_id, planned_batch_no, switch_batch_no, moves, moved_batches, stopped_batches, stopped_hours)"
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  forecast_days:
+    default: 7
+    description: Forecast use from the line's last N known days (multiplier and defect rate); 0 = normal use. 7 chosen in research (best average over seeds 42, 7, 14; research/block_10/replan/results.md).
+  forecast_stat:
+    default: max
+    description: "mean or max of those days (max = the highest of each; plans for the worst recent day: more scrap, less stoppage). max chosen in research."
+  keep_off_floor:
+    default: false
+    description: When the best batch is the first allowed one (expected arrival) only by a tie, take the latest equally good batch instead, keeping room for a late supplier.
+  deadband_batches:
+    default: 0
+    description: Do not move when the best batch is within this many batches of the current point.
+  max_move_per_day:
+    default: 3
+    description: "Most batches the switch point may move per day, per event, line and scenario (statement limit: 3)."
+  horizon_days:
+    default: 90
+    description: Simulated days from as_of_date.
+  rounding_mode:
+    default: ROUND_HALF_EVEN
+    description: Rounding of batch need to 6 decimals before rounding up (the generator uses half-even; open question DESIGN §7 #8).

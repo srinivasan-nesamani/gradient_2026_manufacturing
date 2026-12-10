@@ -7,6 +7,13 @@
    research/results.json from the `results:` mapping in usecase.yaml.
 2. Scores results.json against DATA_DIR/_key/answer_key.json with
    contract/scoring.py and writes research/scorecard.md.
+3. Statement 4: replays the switches in results.json over the 50 scenarios with
+   research/simulator.py, as the judges do (the key's substitutes and lead
+   times): the pass-test lines (scrap <= half the fixed rule's, zero stoppage in
+   >= 90% of scenario x line pairs, every move within limits) and the research
+   table: fixed rule vs optimise once ($plan.switches) vs re-plan daily (results).
+   Each replayed scenario is checkpointed under research/.checkpoints/ (a rerun
+   after a stop replays only the rest); --no-checkpoint turns that off.
 
 Judges run this on other teams' data dirs and score results.json with their own
 scorer, so read everything from --data-dir and make results.json right. The
@@ -20,8 +27,10 @@ failed step still leaves a results.json marked "complete": false.
 from __future__ import annotations
 
 import argparse
+import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from contract.scoring import (
     accuracy,
@@ -32,12 +41,21 @@ from contract.scoring import (
     load_key,
     load_results,
 )
+from research.simulator import (
+    Checkpoints,
+    Replay,
+    ReplayResult,
+    check_moves,
+    plan_from_switches,
+    substitutes_from_key,
+)
 from research.tools.statement4_scores import score_events
-from usecase.run import ROOT, run_usecase
+from usecase.run import ROOT, RunResult, run_usecase
 
 USECASE = ROOT / "usecase" / "usecase.yaml"
 RESULTS = ROOT / "research" / "results.json"
 SCORECARD = ROOT / "research" / "scorecard.md"
+CHECKPOINTS = ROOT / "research" / ".checkpoints"
 
 # Id fields per record type: the ones your statement page names under "Answer key"
 # (for example {"deductions": ["deduction_id"]}). Records are paired on these, the
@@ -63,6 +81,11 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "out")
     parser.add_argument("--results-out", type=Path, default=RESULTS)
     parser.add_argument("--out", type=Path, default=SCORECARD)
+    parser.add_argument(
+        "--no-checkpoint",
+        action="store_true",
+        help="replay every scenario again (no durable checkpoints)",
+    )
     args = parser.parse_args()
     data_dir = args.data_dir.resolve()
 
@@ -150,12 +173,93 @@ def main() -> None:
                 f"| events | **pass test (substitutes)** | "
                 f"{'PASS' if s.passes else 'FAIL'} |",
             ]
-        # TODO (blocks 9-11): switches measures: scrap vs fixed rule, stoppage,
-        # limit breaks, in research/tools/statement4_scores.py.
+        if "events" in key.records and "switches" in results.records:
+            checkpoints = None if args.no_checkpoint else Checkpoints(CHECKPOINTS)
+            lines += switches_rows(
+                data_dir,
+                key.records["events"],
+                as_dicts(results.records["switches"]),
+                run,
+                checkpoints,
+            )
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {args.out}")
     if run.record.status == "failed":
         raise SystemExit(1)
+
+
+def switches_rows(
+    data_dir: Path,
+    key_events: list[dict[str, Any]],
+    switches: list[dict[str, Any]],
+    run: RunResult,
+    checkpoints: Checkpoints | None,
+) -> list[str]:
+    """Pass-test rows for switches and the research table (statement "Research
+    question"), replayed with the key's substitutes like the judges."""
+    started = time.perf_counter()
+    replay = Replay(data_dir, substitutes_from_key(key_events))
+    fixed = replay.fixed_rule(checkpoints=checkpoints)
+    ours = replay.replay(plan_from_switches(switches), checkpoints=checkpoints)
+    plan_out = run.outputs.get("plan")
+    start = (
+        plan_out.model_dump(mode="json")["switches"] if plan_out is not None else None
+    )
+    once = (
+        None
+        if start is None
+        else replay.replay(plan_from_switches(start), checkpoints=checkpoints)
+    )
+    broken = check_moves(replay, switches, start)
+    moves = sum(len(r["moves"]) for r in switches)
+    seconds = time.perf_counter() - started
+    restored = (
+        len(fixed.restored) + len(ours.restored) + (len(once.restored) if once else 0)
+    )
+    replayed = (
+        len(fixed.computed) + len(ours.computed) + (len(once.computed) if once else 0)
+    )
+    passes = ours.passes_against(fixed) and not broken
+    rows = [
+        f"| switches | total scrap vs fixed rule | {_money(ours.scrap)} vs "
+        f"{_money(fixed.scrap)} = {_share(ours, fixed)} "
+        f"(pass: <= 50%) {'ok' if ours.scrap_ok(fixed) else 'NOT ok'} |",
+        f"| switches | zero stoppage, scenario x line pairs | "
+        f"{ours.zero_pairs}/{ours.pairs} = {ours.zero_share:.1%} (pass: >= 90%) |",
+        f"| switches | stoppage hours (50 scenarios) | {ours.hours:,} |",
+        f"| switches | moves within limits | {moves - len(broken)}/{moves} "
+        f"({len(broken)} broken; pass: 0) |",
+        f"| switches | **pass test (switches)** | {'PASS' if passes else 'FAIL'} |",
+        f"| switches | replay | key's substitutes; {seconds:.1f}s; {replayed} "
+        f"scenarios replayed, {restored} from checkpoints |",
+        "",
+        "## Research: fixed rule vs optimise once vs re-plan daily (50 scenarios)",
+        "",
+        "| Method | Scrap $ | vs fixed rule | Stoppage h | Zero-stoppage pairs |",
+        "|---|---|---|---|---|",
+        _method("fixed rule (statement baseline)", fixed, fixed),
+    ]
+    if once is not None:
+        rows.append(_method("optimise once (block 9: $plan.switches)", once, fixed))
+    rows.append(_method("re-plan daily (results.json switches)", ours, fixed))
+    rows += [f"- limit break: {b}" for b in broken[:10]]
+    return rows
+
+
+def _money(x: object) -> str:
+    return f"${x:,.2f}"
+
+
+def _share(r: ReplayResult, fixed: ReplayResult) -> str:
+    return f"{r.scrap / fixed.scrap:.1%}" if fixed.scrap else "-"
+
+
+def _method(name: str, r: ReplayResult, fixed: ReplayResult) -> str:
+    share = "-" if r is fixed else _share(r, fixed)
+    return (
+        f"| {name} | {_money(r.scrap)} | {share} | {r.hours:,} | "
+        f"{r.zero_share:.1%} ({r.zero_pairs}/{r.pairs}) |"
+    )
 
 
 if __name__ == "__main__":

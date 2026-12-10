@@ -240,9 +240,8 @@ def simulate(w: World, evs: list[str], plan: Plan) -> Replay:
     i = 0
     for d in range(w.horizon):
         for e in evs:
-            if w.last_delivery[e] == d:
-                for lid in w.affected[e]:
-                    plant = w.plant_of[lid]
+            if w.last_delivery[e] == d:  # once per plant: stock is per plant
+                for plant in sorted({w.plant_of[x] for x in w.affected[e]}):
                     usable[(e, plant)] += w.stock[(w.orig[e], plant)]["on_order"]
         while i < len(todo) and todo[i][0] == d:
             _, lid, bn, product, qty = todo[i]

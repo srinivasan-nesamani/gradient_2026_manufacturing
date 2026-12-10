@@ -46,16 +46,19 @@ Block 9 plans one switch batch per line before day 1, from normal use (scenario 
 |---|---|---|---|---|---|
 | data/out/s42 | block 9, margin 0 | screened | 0.6 | 0 | $0.0000 |
 | data/out/s42 | block 9, margin 0 | specs | 1.5 | 0 | $0.0000 |
-| data/out/s42 | block 9, margin 0 | candidates | 1.5 | 0 | $0.0000 |
-| data/out/s42 | block 9, margin 0 | **whole run** | 4.4 |  | $0.0000 |
+| data/out/s42 | block 9, margin 0 | candidates | 1.6 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 0 | replan | 2.6 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 0 | **whole run** | 7.0 |  | $0.0000 |
 | data/out/s42 | block 9, margin 1 | screened | 0.6 | 0 | $0.0000 |
 | data/out/s42 | block 9, margin 1 | specs | 1.4 | 0 | $0.0000 |
 | data/out/s42 | block 9, margin 1 | candidates | 1.5 | 0 | $0.0000 |
-| data/out/s42 | block 9, margin 1 | **whole run** | 4.2 |  | $0.0000 |
-| data/out/s42 | block 9, margin 2 | screened | 0.8 | 0 | $0.0000 |
-| data/out/s42 | block 9, margin 2 | specs | 1.7 | 0 | $0.0000 |
-| data/out/s42 | block 9, margin 2 | candidates | 2.0 | 0 | $0.0000 |
-| data/out/s42 | block 9, margin 2 | **whole run** | 5.4 |  | $0.0000 |
+| data/out/s42 | block 9, margin 1 | replan | 2.7 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 1 | **whole run** | 7.1 |  | $0.0000 |
+| data/out/s42 | block 9, margin 2 | screened | 0.6 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 2 | specs | 1.4 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 2 | candidates | 1.6 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 2 | replan | 3.2 | 0 | $0.0000 |
+| data/out/s42 | block 9, margin 2 | **whole run** | 7.4 |  | $0.0000 |
 
 Steps under 0.5 s without model calls are left out. Costs use MODEL_PRICE_PER_MTOK from .env (a placeholder price if it is not set).
 

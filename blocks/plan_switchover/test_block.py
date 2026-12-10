@@ -297,6 +297,24 @@ def test_on_order_arrives_at_the_start_of_last_delivery_date() -> None:
     assert plan_of(late).switch_batch_no == 5
 
 
+def test_on_order_arrives_once_per_plant_not_once_per_line() -> None:
+    """Statement: stock is per plant. Two affected lines at PL1: 75 on hand + 30
+    on order arriving day 0 plans exactly like 105 on hand (not like 135)."""
+    lines = ("L01", "L02")
+    ordered, _ = run(make_store(on_hand=75, on_order=30), affected=lines)
+    on_hand, _ = run(make_store(on_hand=105), affected=lines)
+    twice, _ = run(make_store(on_hand=135), affected=lines)
+
+    def key(out: PlanSwitchoverOutput) -> list[tuple[Any, ...]]:
+        return [
+            (p.switch_batch_no, p.expected_stopped_batches, p.expected_scrap_units)
+            for p in out.plans
+        ]
+
+    assert key(ordered) == key(on_hand)
+    assert key(ordered) != key(twice)
+
+
 def test_recert_adds_recert_days_to_the_expected_arrival() -> None:
     """Lead 3 + recert 30 = day 33: after the last batch (day 9). The line can
     never switch; the batches after run-out stop."""
@@ -401,4 +419,5 @@ def test_usecase_runs_plan_after_the_approval_and_scores_its_switches() -> None:
         "events": "$choose.events",
         "where_used": "$where_used.events",
     }
-    assert usecase["results"]["switches"] == "$plan.switches"
+    # scored directly, or after replan_switchover (block 10) re-plans them
+    assert usecase["results"]["switches"] in ("$plan.switches", "$replan.switches")
