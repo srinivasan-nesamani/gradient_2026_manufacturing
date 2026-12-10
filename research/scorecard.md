@@ -1,10 +1,10 @@
 # Scorecard
 
 - Data: `data/out/s42`
-- Generated: 2026-12-10 12:48 UTC
-- Run: ok, 9 steps
+- Generated: 2026-12-10 13:09 UTC
+- Run: ok, 10 steps
 - Statement 4, seed 42; results statement 4
-- Cost $0.0000, 0 model calls, 4.3s
+- Cost $0.0000, 0 model calls, 6.2s
 
 | Record type | Measure | Value |
 |---|---|---|

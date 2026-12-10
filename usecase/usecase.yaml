@@ -44,17 +44,25 @@ steps:
   # evidence; marks events a person must decide. Prints the table to approve.
   - id: choose
     block: choose_substitute
-    inputs: {candidates: $candidates.events, events: $where_used.events}
+    inputs: {candidates: $candidates.events, events: $where_used.events, graph: $plant_graph.graph}
 
   # One approval for all events (dry run: recorded pending, run continues).
   - id: ok_to_switch
     type: approval
     message: Approve the substitutes shown above?
 
+  # Stage 5: switch batch per approved substitute x affected line, before day 1
+  # (scenario 0 = optimise once) -> kpi.switch_plan; switches records for every
+  # scenario (block 10 re-plans them later).
+  - id: plan
+    block: plan_switchover
+    inputs: {events: $choose.events, where_used: $where_used.events}
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results:
   events: $choose.events
+  switches: $plan.switches   # block 10/11 take over later
 #  cases: $decide.cases          # each item: id fields + predicted fields + evidence
 # Each step is a block or an approval:
 #
