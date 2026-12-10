@@ -1,12 +1,16 @@
 /*
  * Test runs: walk the flow's steps in run order with sample data, one after another, timing each.
+ *
+ * With the Studio API up (src/lib/api.ts), a test run is real: it runs usecase/usecase.yaml as a dry run and shows each
+ * ready block's actual status and time. Steps whose block isn't in usecase.yaml yet are skipped and say so.
  * Nothing real runs: each step takes a believable time for its kind (an AI step longest), and a step that's off,
  * still needs input, or is the failure path is skipped. Every run is kept, newest first, for the run panel.
  */
 import { useEffect, useRef, useState } from "react";
+import { api, backendNow, overridesFor, setLastJob, type ApiJob } from "@/lib/api";
 import { defOf, needsOf, runOrder, type FlowNode, type Graph, type StepKind } from "@/lib/flow";
 
-export type StepRunStatus = "queued" | "running" | "done" | "skipped";
+export type StepRunStatus = "queued" | "running" | "done" | "skipped" | "failed";
 
 export type StepRun = {
   id: string;
@@ -24,7 +28,9 @@ export type StepRun = {
 export type TestRun = {
   n: number;
   startedAt: number;
-  status: "running" | "passed" | "skipped";
+  status: "running" | "passed" | "skipped" | "failed";
+  /** Set when the run ran usecase.yaml for real through the Studio API (a dry run) */
+  backend?: { jobId: string; runId: string | null; dataDir: string; error: string | null };
   steps: StepRun[];
   /** Total time, once done */
   ms?: number;
@@ -65,6 +71,66 @@ export function useTestRuns(graph: Graph) {
 
   const update = (n: number, f: (r: TestRun) => TestRun) => setRuns((rs) => rs.map((r) => (r.n === n ? f(r) : r)));
 
+  /** A real dry run of usecase.yaml through the Studio API, polled until it ends */
+  const startReal = (g: Graph, order: FlowNode[], n: number) => {
+    const fail = (error: string) =>
+      update(n, (r) => ({ ...r, status: "failed", ms: 0, backend: { jobId: "", runId: null, dataDir: "", error }, steps: r.steps.map((x) => (x.status === "queued" ? { ...x, status: "skipped", reason: "The run didn't start" } : x)) }));
+    /** Each canvas step's state from the job: ready blocks from the runner, the rest by the rules above */
+    const apply = (job: ApiJob) => {
+      const ready = backendNow().blocks;
+      let clock = 0;
+      const steps: StepRun[] = order.map((s) => {
+        const base = { id: s.id, title: s.title, kind: defOf(s).kind };
+        if (defOf(s).kind === "trigger") return { ...base, status: "done", at: 0, ms: 0 };
+        if (defOf(s).kind === "exception") return { ...base, status: "skipped", reason: "Only runs on failure" };
+        if (!ready[s.type]) return { ...base, status: "skipped", reason: "Not in usecase.yaml yet" };
+        const js = job.steps.find((x) => x.block === s.type);
+        if (!js) return { ...base, status: "skipped", reason: "Not in usecase.yaml" };
+        const at = clock;
+        const ms = js.seconds != null ? Math.round(js.seconds * 1000) : undefined;
+        if (ms != null) clock += ms;
+        const note = s.off ? "Off on the canvas; usecase.yaml still runs it" : undefined;
+        switch (js.status) {
+          case "queued":
+            return { ...base, status: "queued" };
+          case "running":
+            return { ...base, status: "running", at };
+          case "ok":
+          case "pending":
+            return { ...base, status: "done", at, ms: ms ?? 0, reason: note };
+          case "failed":
+          case "denied":
+            return { ...base, status: "failed", at, ms: ms ?? 0, reason: js.error ?? job.error ?? "Failed" };
+          default:
+            return { ...base, status: "skipped", at, ms: 0, reason: "Not reached: an earlier step failed" };
+        }
+      });
+      const over = job.status !== "running";
+      const skips = steps.some((x) => x.status === "skipped" && x.kind !== "exception");
+      update(n, (r) => ({
+        ...r,
+        steps,
+        backend: { jobId: job.job_id, runId: job.run_id, dataDir: job.data_dir, error: job.error },
+        ...(over ? { status: job.status === "ok" ? (skips ? "skipped" : "passed") : "failed", ms: job.ms ?? clock } : {}),
+      }));
+      return over;
+    };
+    api
+      .startRun({ overrides: overridesFor(g.nodes) })
+      .then(({ job_id }) => {
+        const poll = () =>
+          api
+            .run(job_id)
+            .then((job) => {
+              if (apply(job)) setLastJob(job);
+              else timer.current = window.setTimeout(poll, 300);
+            })
+            .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+        poll();
+      })
+      .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+  };
+
   const start = () => {
     if (running) return;
     const g = graph;
@@ -73,6 +139,7 @@ export function useTestRuns(graph: Graph) {
     const startedAt = Date.now();
     setRanOn(g);
     setRuns((rs) => [{ n, startedAt, status: "running", steps: order.map((s) => ({ id: s.id, title: s.title, kind: defOf(s).kind, status: "queued" })) }, ...rs]);
+    if (backendNow().state === "up") return startReal(g, order, n);
     let clock = 0;
     let skipped = 0;
     const step = (i: number) => {

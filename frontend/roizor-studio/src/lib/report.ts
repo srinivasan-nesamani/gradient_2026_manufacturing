@@ -25,32 +25,35 @@ const rand = (s: string) => {
 };
 
 /** How a KPI is shown, from its name */
-export type Unit = "pct" | "money" | "ratio" | "days" | "weeks" | "count";
+export type Unit = "pct" | "money" | "ratio" | "days" | "weeks" | "hours" | "count";
 export function unitOf(name: string): Unit {
   const n = name.toLowerCase();
-  if (/%|rate|ctr|share|sell-through|margin vs|vs plan|vs forecast|vs budget|uplift|depth|engagement/.test(n)) return "pct";
+  if (/%|rate|ctr|share|sell-through|margin vs|vs plan|vs forecast|vs budget|uplift|engagement|accuracy/.test(n)) return "pct";
+  if (/hours/.test(n)) return "hours";
   if (/roas|multiplier/.test(n)) return "ratio";
-  if (/sales|cac|clv|cost|spend/.test(n)) return "money";
+  if (/sales|cac|clv|cost|spend|scrap|value/.test(n)) return "money";
   if (/days/.test(n)) return "days";
   if (/weeks/.test(n)) return "weeks";
   return "count";
 }
 /** KPIs where going down is the good news: a cost, a spend (spend vs budget going up is going over), a loss */
-export const lowerIsBetter = (name: string) => /cac|bounce|unsubscribe|refund|churn|cost|spend|days in transit|weeks of cover|discount depth|fatigue/i.test(name);
+export const lowerIsBetter = (name: string) => /cac|bounce|unsubscribe|refund|churn|cost|spend|days in transit|weeks of cover|fatigue|scrap|stoppage|violation|lead time|hold|re-cert|defect|bom depth/i.test(name);
 
 function baseOf(name: string, unit: Unit) {
   const r = rand(name);
   switch (unit) {
     case "pct":
-      return /vs |uplift/i.test(name) ? (r - 0.5) * 6 : 8 + r * 50;
+      return /vs |uplift/i.test(name) ? (r - 0.5) * 6 : /accuracy|pairs|within limits/i.test(name) ? 88 + r * 10 : 8 + r * 50;
     case "ratio":
       return 1.4 + r * 3;
     case "money":
-      return /cac/i.test(name) ? 18 + r * 40 : /clv/i.test(name) ? 120 + r * 200 : /cost/i.test(name) ? 2e3 + r * 6e3 : 0.8e6 + r * 4e6;
+      return /scrap/i.test(name) ? 4e3 + r * 18e3 : /unit cost|per unit/i.test(name) ? 8 + r * 30 : /cost/i.test(name) ? 2e3 + r * 6e3 : 0.8e6 + r * 4e6;
     case "days":
       return 2 + r * 5;
     case "weeks":
       return 4 + r * 8;
+    case "hours":
+      return 4 + r * 30;
     default:
       return 200 + r * 9000;
   }
@@ -63,11 +66,13 @@ export function fmtValue(v: number, unit: Unit, name = "") {
     case "ratio":
       return `${v.toFixed(2)}×`;
     case "money":
-      return v >= 1e6 ? `£${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `£${(v / 1e3).toFixed(1)}K` : `£${new Intl.NumberFormat("en").format(Math.round(v))}`;
+      return v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `$${(v / 1e3).toFixed(1)}K` : v < 100 ? `$${v.toFixed(2)}` : `$${new Intl.NumberFormat("en").format(Math.round(v))}`;
     case "days":
       return `${v.toFixed(1)} days`;
     case "weeks":
       return `${v.toFixed(1)} wks`;
+    case "hours":
+      return `${v.toFixed(1)} h`;
     default:
       return new Intl.NumberFormat("en").format(Math.round(v));
   }
@@ -93,6 +98,8 @@ function figureOf(k: FlowKpi, period: Period): KpiFigure {
   const base = baseOf(k.name, unit);
   const swing = unit === "pct" && /vs |uplift/i.test(k.name) ? 1.2 : Math.abs(base) * 0.08 + 0.4;
   const series = Array.from({ length: n }, (_, i) => base + Math.sin(i / 1.7 + rand(k.name + period) * 6) * swing * 0.6 + (rand(`${k.name}${period}${i}`) - 0.5) * swing);
+  // A share can't pass 100%
+  if (unit === "pct" && !/vs |uplift/i.test(k.name)) for (let i = 0; i < n; i++) series[i] = Math.min(99.9, Math.max(0, series[i]));
   const compare = series.map((v, i) => v - swing * 0.4 + (rand(`${k.name}c${i}`) - 0.5) * swing * 0.8);
   const now = series[n - 1];
   // Never a flat 0.0 change: a sample should show which way it went
@@ -117,15 +124,15 @@ function figureOf(k: FlowKpi, period: Period): KpiFigure {
 
 /** The values a breakdown splits by, for a believable bar list */
 const members: Record<string, string[]> = {
-  category: ["Outerwear", "Footwear", "Knitwear", "Denim", "Accessories"],
-  channel: ["Online", "Stores", "Marketplace", "Wholesale"],
-  store: ["Leeds", "Manchester", "Bristol", "Glasgow", "Cardiff"],
-  region: ["North", "Midlands", "South", "Scotland", "Wales"],
-  product: ["Wool coat", "Leather boot", "Merino jumper", "Slim jean", "Canvas tote"],
+  plant: ["Plant A · Pune", "Plant B · Chennai", "Plant C · Hosur"],
+  line: ["L02", "L05", "L07", "L09", "L11"],
+  event: ["EV-01", "EV-03", "EV-04", "EV-07", "EV-09"],
+  "part family": ["Bearings", "Fasteners", "Seals", "Connectors", "Springs"],
+  scenario: ["Scenario 0", "Scenario 12", "Scenario 27", "Scenario 41"],
+  supplier: ["S-04", "S-09", "S-14", "S-21"],
+  customer: ["Customer 118", "Customer 204", "Customer 331", "Customer 457"],
+  product: ["PR-012", "PR-019", "PR-027", "PR-033", "PR-038"],
   week: ["W45", "W46", "W47", "W48", "W49"],
-  campaign: ["Winter launch", "Black Friday", "Loyalty boost", "Brand search", "Retargeting"],
-  site: ["UK site", "IE site", "EU site"],
-  device: ["Mobile", "Desktop", "Tablet"],
 };
 
 export type Breakdown = { by: string; kpi: string; rows: { label: string; value: string; share: number; delta: string; direction: "up" | "down"; good: boolean }[] };
@@ -175,21 +182,20 @@ function recommendationsOf(spec: Spec): Recommendation[] {
   if (!kind.changesSystem) return [];
   const area = spec.area;
   const items: [string, string, string][] =
-    area === "merchandising"
+    area === "engineering-change" || area === "production-planning" || area === "procurement" || area === "quality"
       ? [
-          ["Transfer 140 units of Wool coat from Leeds to Glasgow", "11.2 weeks of cover in Leeds, 2.1 in Glasgow · ship + pick £380", "+£2.9K margin"],
-          ["Discount Merino jumper 20% in 6 stores", "Sell-through 9% over 4 weeks; no store can take a transfer", "+£1.4K margin vs a later markdown"],
-          ["Wait on Leather boot for 2 weeks", "Cold snap forecast; sell-through expected to double", "Avoids £900 of markdown"],
+          ["EV-03 · Approve P-1187 as the substitute for P-0421", "Same family, dimensions within ±0.05 mm, rating 12 kN ≥ 10 kN, steel · lowest unit_cost of 2 qualifying parts", "No re-certification · 21 days lead time"],
+          ["EV-05 · Approve P-0655 for P-0612 (needs re-certification)", "The only qualifying part, written free-form and read by the agent; lacks ISO-13485 that PR-027 requires · +30 recert days", "L05 switch held until it arrives"],
+          ["EV-08 · No part qualifies for P-0918", "2 near-misses: P-0940 fails rating (A vs kN), P-0611 fails material (brass vs steel)", "Escalate: RFQ to approved suppliers"],
         ]
-      : area === "marketing"
+      : area === "sales-service"
         ? [
-            ["Move the newsletter send to Tuesday 08:00", "Open rate 4.1 pts higher on Tuesdays over 8 weeks", "+1.9K opens a send"],
-            ["Pause the Retargeting ad set", "CAC £61 against a £40 target for 9 days", "Saves £1.2K a week"],
-            ["Shift £3K from Brand search to Winter launch", "ROAS 5.2× against 2.1×", "+£9.6K revenue"],
+            ["Offer the retrofit kit to Customer 204", "14 installed units use P-0421; service contract renews in January", "+$18.6K offer value"],
+            ["Reprice quote Q-3310 at the substitute's cost", "Unit cost +$1.20 on 4,000 units; margin stays above floor", "Keeps margin at 22%"],
           ]
         : [
-            ["Hold the Outerwear promotion for a week", "Margin 2.3 pts under plan; discount depth 31%", "+£4.1K margin"],
-            ["Re-forecast Footwear for December", "Sales 12% over forecast for 3 weeks", "Plan accuracy back within 2%"],
+            ["Hold the scrap write-off for EV-03", "Old stock is used up by batch 36 in every plant", "Avoids $12.4K of scrap"],
+            ["Re-forecast the cost of change for Q1", "Substitute unit cost +4% on 3 events", "Plan accuracy back within 2%"],
           ];
   return items.map(([title, detail, impact], i) => ({ id: `rec-${i}`, title, detail, impact }));
 }

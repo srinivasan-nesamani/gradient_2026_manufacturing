@@ -17,6 +17,10 @@ openai = ["openai>=1.50"]
 bedrock = [
     "anthropic[bedrock]>=0.40",
 ]
+studio = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
 
 [dependency-groups]
 dev = [

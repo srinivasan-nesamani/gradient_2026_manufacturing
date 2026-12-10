@@ -3,34 +3,32 @@
  * that owns the outcome, and the subject areas (data domains) it draws on. Each subject area unlocks its own
  * blocks; the core blocks are always there. Templates are sample flows that fill the canvas.
  *
- * Seed data for a retail workspace. Marketing, Merchandising and Finance have their subject areas; the other
- * business areas follow the same shape once their content lands.
+ * Seed data for a manufacturing workspace, built around Gradient statement 4: switch to a substitute part without
+ * scrap or stoppage. Engineering change, Production planning, Procurement, Quality and Sales & service have their
+ * subject areas, and their blocks are the team's blocks (blocks/<name> in the repo); the other business areas follow
+ * the same shape once their content lands.
  */
 import {
-  BadgePercentIcon,
   BotIcon,
+  BoxesIcon,
+  CalendarClockIcon,
   ChartColumnIcon,
-  CloudSunIcon,
-  CreditCardIcon,
+  FactoryIcon,
+  FileCogIcon,
   GaugeIcon,
-  HeartIcon,
   LandmarkIcon,
   LightbulbIcon,
-  MailIcon,
-  MegaphoneIcon,
-  MousePointerClickIcon,
-  PackageIcon,
-  Share2Icon,
-  ShoppingBagIcon,
-  ShoppingCartIcon,
-  StoreIcon,
-  TagIcon,
+  NetworkIcon,
+  ReplaceIcon,
+  RulerIcon,
+  ShieldAlertIcon,
   TruckIcon,
   UsersIcon,
-  WalletIcon, TargetIcon,
-  WarehouseIcon,
+  WalletIcon,
+  WrenchIcon,
   type IconData,
 } from "@/lib/icons";
+import type { FieldDef } from "./studio-mock";
 
 /* ---------- Kinds ---------- */
 
@@ -95,9 +93,9 @@ export const kinds: Kind[] = [
     stages: ["Intake", "Understand", "Check", "Report"],
     changesSystem: false,
     fields: [
-      goal("e.g. Every Monday, explain gross margin to the Finance team"),
+      goal("e.g. Every morning, report scrap risk and stoppage risk per plant to the planners"),
       { key: "kpis", label: "KPIs", type: "tags", state: "needed", placeholder: "Add a KPI" },
-      { key: "breakdowns", label: "Analyse by", type: "tags", state: "proposed", suggestions: ["category", "channel", "store", "region", "product", "week"], suggestLabel: "Also split by", value: (a) => a?.breakdowns ?? ["store", "week"] },
+      { key: "breakdowns", label: "Analyse by", type: "tags", state: "proposed", suggestions: ["plant", "line", "event", "part family", "scenario", "week"], suggestLabel: "Also split by", value: (a) => a?.breakdowns ?? ["plant", "week"] },
       { key: "compare", label: "Compare with", type: "select", state: "default", options: ["No comparison", "Period before", "Same period last year"], value: () => "Period before" },
       { key: "recipients", label: "Recipients", type: "tags", state: "needed", placeholder: "name@company.com or a team" },
       { key: "channel", label: "Channel", type: "select", state: "default", options: ["Email", "Microsoft Teams", "Dashboard only"], value: () => "Email" },
@@ -115,13 +113,13 @@ export const kinds: Kind[] = [
     stages: ["Sense", "Decide", "Approve", "Act"],
     changesSystem: true,
     fields: [
-      goal("e.g. Every week, decide what to do with stuck stock in each store"),
-      { key: "decision", label: "The decision", type: "text", state: "needed", placeholder: "per product × store: transfer · discount · wait", hint: "The unit it decides for, and the choices." },
+      goal("e.g. Every week, recommend installed-base customers for a retrofit offer"),
+      { key: "decision", label: "The decision", type: "text", state: "needed", placeholder: "per customer × installed product: offer retrofit · wait", hint: "The unit it decides for, and the choices." },
       { key: "cadence", label: "Cadence", type: "select", state: "default", options: ["Every Monday, 07:00", "Every weekday, 07:00", "First of the month, 07:00"], value: () => "Every Monday, 07:00" },
-      guardrails(["Margin floor 15%", "Never lose money", "Max 8 agent steps"]),
+      guardrails(["Only approved suppliers", "Never quote below cost", "Max 8 agent steps"]),
       { key: "approver", label: "Approver", type: "text", state: "needed", placeholder: "Name or role", hint: "Someone other than the author." },
       { key: "noResponse", label: "If no response", type: "select", state: "default", options: ["Remind after 24 h, then skip this run", "Escalate to the business area lead", "Hold until answered"], value: () => "Remind after 24 h, then skip this run" },
-      { key: "target", label: "Target system", type: "select", state: "proposed", options: ["Outbox · dry run first", "ERP · dry run first", "Pricing engine · dry run first"], value: () => "Outbox · dry run first" },
+      { key: "target", label: "Target system", type: "select", state: "proposed", options: ["Outbox · dry run first", "ERP · dry run first", "MES · dry run first"], value: () => "Outbox · dry run first" },
     ],
   },
   {
@@ -134,10 +132,10 @@ export const kinds: Kind[] = [
     stages: ["Sense", "Check", "Approve", "Act"],
     changesSystem: true,
     fields: [
-      goal("e.g. Re-order fast sellers when weeks of cover drops below 2"),
+      goal("e.g. Raise a purchase order when usable stock drops below safety stock"),
       { key: "action", label: "The action", type: "text", state: "needed", placeholder: "Which parameter or record it changes" },
       changeLimit,
-      guardrails(["Only within business hours", "Stop on stale data"]),
+      guardrails(["Only approved suppliers", "Stop on stale stock data"]),
       rollback,
     ],
   },
@@ -145,18 +143,19 @@ export const kinds: Kind[] = [
     id: "process-optimization",
     title: "Process Optimization",
     oneLiner: "Tunes a process towards a KPI target",
-    sideEffect: "A change, unattended",
+    sideEffect: "A change, unattended, within limits",
     switchOn: "Admin",
     icon: GaugeIcon,
-    stages: ["Sense", "Optimize", "Approve", "Act"],
+    stages: ["Sense", "Choose", "Approve", "Tune & act"],
     changesSystem: true,
     fields: [
-      goal("e.g. Tune email send times to lift the open rate"),
-      { key: "objective", label: "Objective", type: "text", state: "needed", placeholder: "The KPI target, e.g. open rate to 28%" },
-      { key: "scope", label: "Scope of records", type: "text", state: "needed", placeholder: "e.g. all lifecycle emails, UK customers" },
-      changeLimit,
-      guardrails(["Change at most 10% per run", "Never below the control group"]),
-      rollback,
+      goal("e.g. When a supplier discontinues a part, switch every affected line to a substitute without scrap or stoppage"),
+      { key: "objective", label: "Objective", type: "text", state: "proposed", hint: "The KPI target the switch point is tuned towards.", value: () => "Zero stoppage, then the least scrap at each plant" },
+      { key: "scope", label: "Scope of records", type: "text", state: "proposed", value: () => "Every affected line × scheduled batch, all plants, 90-day schedule" },
+      { key: "approver", label: "Approver", type: "text", state: "needed", placeholder: "Name or role", hint: "Approves the substitute once; after that the switch point is tuned with no one watching, within the limits." },
+      { key: "changeLimit", label: "Change limit per run", type: "text", state: "proposed", hint: "Sum of |to − from| over a day's moves, per event, line and scenario.", value: () => "Switch point moves at most 3 batches per day" },
+      guardrails(["Never before the first batch on or after expected arrival", "A move uses only data dated before its day", "Never a part that fails a hard spec"]),
+      { key: "rollback", label: "Rollback plan", type: "textarea", state: "proposed", value: () => "Every move is recorded (date, from batch, to batch); any move can be rolled back to the one before it." },
     ],
   },
 ];
@@ -168,7 +167,8 @@ export const kindOf = (id: KindId | null | undefined) => kinds.find((k) => k.id 
 /** read · aggregate · compare · check · ai · approval · deliver */
 export type SubjectBlockType = "read" | "aggregate" | "compare" | "check" | "ai" | "approval" | "deliver";
 
-export type SubjectBlock = { id: string; name: string; type: SubjectBlockType; description: string };
+/** `fields` overrides the settings its type would get, for a block whose job needs its own */
+export type SubjectBlock = { id: string; name: string; type: SubjectBlockType; description: string; fields?: FieldDef[] };
 
 export type SubjectArea = {
   id: string;
@@ -189,159 +189,189 @@ export type BusinessArea = {
   subjectAreas: SubjectArea[];
 };
 
-const sb = (id: string, name: string, type: SubjectBlockType, description: string): SubjectBlock => ({ id, name, type, description });
+const sb = (id: string, name: string, type: SubjectBlockType, description: string, fields?: FieldDef[]): SubjectBlock => ({ id, name, type, description, fields });
 
-export const industry = "Retail";
+export const industry = "Manufacturing";
 
 export const businessAreas: BusinessArea[] = [
   {
-    id: "marketing",
-    name: "Marketing",
-    icon: MegaphoneIcon,
-    approverRole: "Marketing manager",
-    breakdowns: ["channel", "campaign", "week"],
+    id: "engineering-change",
+    name: "Engineering change",
+    icon: FileCogIcon,
+    approverRole: "Engineering change coordinator",
+    breakdowns: ["event", "part family", "plant"],
     subjectAreas: [
       {
-        id: "campaign-performance",
-        name: "Campaign performance",
-        icon: MegaphoneIcon,
-        goldTables: ["campaign_daily", "ad_spend_daily"],
-        kpis: ["ROAS", "CAC", "Spend vs budget"],
+        id: "bom-where-used",
+        name: "BOM & where-used",
+        icon: NetworkIcon,
+        goldTables: ["bom", "products", "lines", "plants", "discontinuations"],
+        kpis: ["Affected lines", "Affected batches", "BOM depth"],
         blocks: [
-          sb("attribution-compare", "Attribution compare", "compare", "Credit across touchpoints"),
-          sb("spend-threshold", "Spend threshold guard", "check", "Stop when spend runs over budget"),
-          sb("budget-approval", "Budget approval", "approval", "A manager signs off on spend"),
+          // Ready: in usecase/usecase.yaml. Its fields mirror its manifest.yaml settings (the Studio API refreshes them)
+          sb("load_data", "load_data", "read", "Raw CSVs into typed, checked clean tables", [
+            { key: "on_issue", label: "on_issue", type: "select", options: ["drop_row", "fail"], hint: "drop_row keeps loading without the bad rows; fail stops at the first bad row." },
+            { key: "max_issues_listed", label: "max_issues_listed", type: "number", min: 0, max: 1000, step: 1, hint: "How many problem rows to return and record." },
+          ]),
+          sb("explode_bom", "explode_bom", "aggregate", "Use per unit over every BOM path", [
+            { key: "max_depth", label: "max_depth", type: "number", min: 1, max: 12, step: 1, hint: "Most BOM levels below a product; the statement's BOMs are 3 to 4 deep." },
+          ]),
+          sb("build_plant_graph", "build_plant_graph", "aggregate", "Product → assembly → part, product → line → plant", [
+            { key: "include_unused_parts", label: "include_unused_parts", type: "select", options: ["true", "false"], hint: "Also add catalogue parts no product uses (possible substitutes)." },
+          ]),
+          sb("trace_where_used", "trace_where_used", "compare", "Every product, line and batch that uses the part", [
+            { key: "max_lines_per_plant", label: "max_lines_per_plant", type: "number", min: 1, max: 10, step: 1, hint: "Most affected lines an event may have in one plant; more is reported as a problem." },
+          ]),
         ],
       },
       {
-        id: "channel-traffic",
-        name: "Channel & traffic",
-        icon: MousePointerClickIcon,
-        goldTables: ["traffic_daily", "sessions"],
-        kpis: ["Bounce rate", "Conversion by channel"],
-        blocks: [sb("channel-mix", "Channel mix aggregate", "aggregate", "Traffic and sales by channel"), sb("anomaly-flag", "Anomaly flag", "check", "Flag days outside the usual range")],
-      },
-      {
-        id: "customer-loyalty",
-        name: "Customer & loyalty",
-        icon: HeartIcon,
-        goldTables: ["customers", "orders", "loyalty_members"],
-        kpis: ["Repeat rate", "CLV", "Churn risk"],
-        blocks: [sb("cohort-aggregate", "Cohort aggregate", "aggregate", "Customers by first-order month"), sb("uplift-control", "Uplift vs control", "compare", "Against a hold-out group")],
-      },
-      {
-        id: "promotions-offers",
-        name: "Promotions & offers",
-        icon: TagIcon,
-        goldTables: ["promos", "redemptions"],
-        kpis: ["Redemption rate", "Promo uplift"],
-        blocks: [sb("cannibalization", "Cannibalization compare", "compare", "Did the promo steal sales?"), sb("offer-fatigue", "Offer-fatigue guard", "check", "Too many offers to one customer")],
-      },
-      {
-        id: "email-lifecycle",
-        name: "Email & lifecycle",
-        icon: MailIcon,
-        goldTables: ["email_sends", "email_events"],
-        kpis: ["Open rate", "CTR", "Unsubscribe rate"],
+        id: "parts-specs",
+        name: "Parts catalogue & specs",
+        icon: RulerIcon,
+        goldTables: ["parts_catalogue", "discontinuations"],
+        kpis: ["Substitute accuracy %", "Hard-spec violations", "Free-form specs read"],
         blocks: [
-          sb("send-time-optimizer", "Send-time optimizer", "ai", "Recommends a send time per customer"),
-          sb("lifecycle-aggregate", "Lifecycle aggregate", "aggregate", "Sends and events by lifecycle stage"),
-          sb("fatigue-guard", "Fatigue guard", "check", "Caps sends per customer"),
+          sb("screen_untrusted_text", "screen_untrusted_text", "check", "Guards supplier spec text before any AI reads it", [
+            { key: "enabled", label: "enabled", type: "select", options: ["true", "false"], hint: "false copies every text unchanged: the 'without guard' run for the prompt-injection measurement." },
+            { key: "max_quote_chars", label: "max_quote_chars", type: "number", min: 10, max: 400, step: 10, hint: "Longest quote of screened text kept in a reason." },
+          ]),
+          sb("read_spec_text", "read_spec_text", "ai", "Spec text into dimensions, rating, material, certs", [
+            { key: "method", label: "method", type: "select", options: ["rules", "rules+model"], hint: "S1–S4 layouts are read by rules; free-form text goes to the model only with rules+model and a configured model." },
+            { key: "max_model_parts", label: "max_model_parts", type: "number", min: 0, max: 500, step: 1, hint: "Most free-form parts sent to the model per run." },
+          ]),
+          sb("match_hard_specs", "match_hard_specs", "check", "Family, dimensions ± tol, rating, material", [
+            { key: "rounding_dp", label: "rounding_dp", type: "number", min: 0, max: 10, step: 1, hint: "Decimal places for both ratings after converting to the original's unit." },
+          ]),
+          sb("choose_substitute", "choose_substitute", "ai", "Ranked shortlist with reasons, or none qualifies", [
+            { key: "cap", label: "Agent cases per run", type: "number", min: 1, max: 50, step: 1, hint: "Only unclear cases go to the agent; the rest are settled by rules." },
+            { key: "maxSteps", label: "Max agent steps", type: "number", min: 1, max: 20, step: 1 },
+          ]),
+          sb("substitute_approval", "Engineer approves substitute", "approval", "Once per event; then tuned within limits"),
         ],
-      },
-      {
-        id: "content-social",
-        name: "Content & social",
-        icon: Share2Icon,
-        goldTables: ["posts_daily", "engagement_daily"],
-        kpis: ["Engagement rate", "Share of voice"],
-        blocks: [sb("content-compare", "Content performance compare", "compare", "Post against post"), sb("trend-flag", "Trend flag", "check", "Spots a rising topic")],
       },
     ],
   },
   {
-    id: "merchandising",
-    name: "Merchandising",
-    icon: ShoppingBagIcon,
-    approverRole: "Merchandiser",
-    breakdowns: ["product", "store", "week"],
+    id: "production-planning",
+    name: "Production planning",
+    icon: FactoryIcon,
+    approverRole: "Production planner",
+    breakdowns: ["plant", "line", "scenario"],
     subjectAreas: [
       {
-        id: "sales-stock-cover",
-        name: "Sales & stock cover",
-        icon: PackageIcon,
-        goldTables: ["sales_weekly", "stock_weekly"],
-        kpis: ["Weekly sell-through", "Weeks of cover"],
+        id: "switchover",
+        name: "Switchover & schedule",
+        icon: CalendarClockIcon,
+        goldTables: ["schedule", "stock", "scenarios", "scenario_delays"],
+        kpis: ["Scrap value", "Stoppage hours", "Zero-stoppage pairs %", "Moves within limits %"],
         blocks: [
-          sb("load-sales-stock", "Load sales & stock", "read", "Weekly sales and stock by store"),
-          sb("cover-threshold", "Cover threshold guard", "check", "Flag stock with too many weeks of cover"),
-          sb("sell-through-agg", "Sell-through aggregate", "aggregate", "Sell-through by product and store"),
+          sb("plan_switchover", "plan_switchover", "aggregate", "Switch batch per line on scenario 0", [
+            { key: "objective", label: "Choose the batch by", type: "select", options: ["Zero stoppage → least scrap → earliest"], required: true, placeholder: "Choose an objective" },
+          ]),
+          sb("replan_switchover", "replan_switchover", "compare", "Moves the switch point as use, defects and delays come in", [
+            { key: "policy", label: "Policy", type: "select", options: ["replan_daily", "plan_once", "fixed_rule"], required: true, placeholder: "Choose a policy", hint: "The research question is a setting: run all three on the same data." },
+          ]),
+          sb("check_switch_limits", "check_switch_limits", "check", "≤ 3 batches a day, never before arrival", [
+            { key: "maxMove", label: "Most batches moved a day", type: "number", min: 1, max: 10, step: 1 },
+          ]),
         ],
       },
       {
-        id: "transfers-logistics",
-        name: "Transfers & logistics",
-        icon: TruckIcon,
-        goldTables: ["transfer_costs", "planned_receipts"],
-        kpis: ["Ship + pick cost", "Days in transit"],
-        blocks: [sb("transfer-feasibility", "Transfer feasibility check", "check", "Can it move in time, at a cost?"), sb("transfer-gain", "Transfer-gain compare", "compare", "Margin gained against the cost")],
-      },
-      {
-        id: "pricing-promotions",
-        name: "Pricing & promotions",
-        icon: BadgePercentIcon,
-        goldTables: ["promotions", "products", "stores"],
-        kpis: ["Margin %", "Discount depth", "Price response"],
-        blocks: [sb("discount-solver", "Discount-depth solver", "ai", "Recommends the smallest discount that sells"), sb("promo-conflict", "Promotion-conflict guard", "check", "No two promotions on one product")],
-      },
-      {
-        id: "demand-context",
-        name: "Demand context",
-        icon: CloudSunIcon,
-        goldTables: ["weather_weekly", "local_events", "store_status"],
-        kpis: ["Footfall multiplier", "Refit status"],
-        blocks: [sb("demand-forecast", "Demand forecast (AI)", "ai", "Next weeks' demand per store"), sb("false-alarm", "False-alarm guards", "check", "Refits, closures, weather")],
+        id: "stock-supply",
+        name: "Stock & supply",
+        icon: BoxesIcon,
+        goldTables: ["stock", "parts_catalogue", "discontinuations"],
+        kpis: ["Usable stock days", "Quality hold units", "Substitute lead time days"],
+        blocks: [
+          sb("usable_stock", "Usable stock", "aggregate", "on_hand − quality_hold, plus on_order by last delivery"),
+          sb("arrival_guard", "Expected-arrival guard", "check", "No switch before the substitute can arrive", [
+            { key: "limit", label: "Arrival buffer", type: "number", unit: "days", min: 0, max: 14, step: 1 },
+          ]),
+        ],
       },
     ],
   },
-  { id: "inventory", name: "Inventory & supply chain", icon: WarehouseIcon, approverRole: "Supply planner", subjectAreas: [] },
-  { id: "pricing", name: "Pricing", icon: TagIcon, approverRole: "Pricing manager", subjectAreas: [] },
-  { id: "stores", name: "Store operations", icon: StoreIcon, approverRole: "Area manager", subjectAreas: [] },
-  { id: "ecommerce", name: "E-commerce", icon: ShoppingCartIcon, approverRole: "E-commerce lead", subjectAreas: [] },
+  {
+    id: "procurement",
+    name: "Procurement",
+    icon: TruckIcon,
+    approverRole: "Buyer",
+    breakdowns: ["supplier", "part family"],
+    subjectAreas: [
+      {
+        id: "orders-notices",
+        name: "Orders & change notices",
+        icon: ReplaceIcon,
+        goldTables: ["parts_catalogue", "discontinuations", "lines"],
+        kpis: ["Substitute unit cost", "Purchase orders drafted", "Change notices drafted"],
+        blocks: [
+          sb("draft_change_notice", "draft_change_notice", "deliver", "One per affected line, to the outbox"),
+          sb("draft_purchase_order", "draft_purchase_order", "deliver", "The substitute, ordered on the notice date"),
+          sb("draft_rfq", "Draft RFQs (extension)", "deliver", "Requests for quotes to approved suppliers"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "quality",
+    name: "Quality",
+    icon: ShieldAlertIcon,
+    approverRole: "Quality engineer",
+    breakdowns: ["plant", "part family"],
+    subjectAreas: [
+      {
+        id: "certifications",
+        name: "Certifications & holds",
+        icon: ShieldAlertIcon,
+        goldTables: ["products", "parts_catalogue", "stock"],
+        kpis: ["Re-certifications needed", "Quality hold units", "Defect rate %"],
+        blocks: [
+          sb("recert_check", "Re-certification check", "check", "Certs every product on the BOM needs", [
+            { key: "limit", label: "Re-certification days", type: "number", unit: "days", min: 0, max: 90, step: 1 },
+          ]),
+          sb("hold_aggregate", "Quality-hold aggregate", "aggregate", "Held units by part and plant"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "sales-service",
+    name: "Sales & service",
+    icon: UsersIcon,
+    approverRole: "Account manager",
+    breakdowns: ["customer", "product"],
+    subjectAreas: [
+      {
+        id: "quotes-retrofit",
+        name: "Quotes & retrofit",
+        icon: WrenchIcon,
+        goldTables: ["custom_quotes", "installed_base"],
+        kpis: ["Open custom quotes", "Retrofit candidates", "Quote margin %"],
+        blocks: [
+          sb("reprice_quotes", "Reprice custom quotes", "compare", "Open quotes at the substitute's cost"),
+          sb("find_retrofit", "Find retrofit customers", "ai", "Installed base that could take the new part"),
+        ],
+      },
+    ],
+  },
+  { id: "maintenance", name: "Maintenance", icon: WrenchIcon, approverRole: "Maintenance lead", subjectAreas: [] },
   {
     id: "finance",
     name: "Finance",
     icon: LandmarkIcon,
-    approverRole: "Finance lead",
-    breakdowns: ["category", "channel"],
+    approverRole: "Plant controller",
+    breakdowns: ["plant", "event"],
     subjectAreas: [
       {
-        id: "margin-sales",
-        name: "Margin & sales",
+        id: "cost-of-change",
+        name: "Cost of change",
         icon: WalletIcon,
-        goldTables: ["sales_daily", "margin_by_category"],
-        kpis: ["Gross margin %", "Net sales"],
-        blocks: [sb("margin-breakdown", "Margin breakdown", "aggregate", "Margin by category and channel")],
-      },
-      {
-        id: "plan-forecast",
-        name: "Plan & forecast",
-        icon: TargetIcon,
-        goldTables: ["plan_weekly", "forecast_weekly"],
-        kpis: ["Margin vs plan", "Sales vs forecast"],
-        blocks: [sb("plan-variance", "Plan variance compare", "compare", "Actuals against plan")],
-      },
-      {
-        id: "payments",
-        name: "Payments",
-        icon: CreditCardIcon,
-        goldTables: ["payments_daily", "refunds_daily"],
-        kpis: ["Payment success rate", "Refund rate"],
-        blocks: [sb("payment-anomaly", "Payment anomaly flag", "check", "Flag a drop in payment success")],
+        goldTables: ["parts_catalogue", "stock"],
+        kpis: ["Scrap value", "Cost delta per unit"],
+        blocks: [sb("change_cost", "Cost of change", "aggregate", "Scrap avoided and the substitute's cost delta")],
       },
     ],
   },
-  { id: "workforce", name: "Workforce", icon: UsersIcon, approverRole: "HR business partner", subjectAreas: [] },
 ];
 
 export const areaOf = (id: string | null | undefined) => businessAreas.find((a) => a.id === id) ?? null;
@@ -383,99 +413,94 @@ export type Template = {
 
 const chain = (...ids: string[]) => ids.slice(1).map((id, i): [string, string] => [ids[i], id]);
 
+/** Statement 4's six stages as one flow: Sense (stages 1–2), Choose (3), Approve, then Tune & act (4–6) */
+export const ecoTemplate: Template = {
+  id: "eco-switchover",
+  title: "Discontinued part: substitute & switchover",
+  description: "Finds every line a discontinued part hits, chooses a substitute an engineer approves, then tunes the switch batch day by day so nothing is scrapped and no line stops.",
+  kind: "process-optimization",
+  area: "engineering-change",
+  subjectAreas: ["parts-specs"],
+  steps: [
+    { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "On each discontinuation notice" } },
+    { id: "load", type: "load_data", column: 1, y: 40, config: { on_issue: "drop_row", max_issues_listed: 50 }, description: "Stage 1 · BOM, stock per plant and the schedule into clean and KPI tables." },
+    { id: "explode", type: "explode_bom", column: 1, y: 260, config: { max_depth: 6 } },
+    { id: "graph", type: "build_plant_graph", column: 1, y: 480, config: { include_unused_parts: "true" } },
+    { id: "trace", type: "trace_where_used", column: 1, y: 700, config: { max_lines_per_plant: 1 }, description: "Stage 2 · Every product, line and scheduled batch that uses the part." },
+    { id: "screen", type: "screen_untrusted_text", column: 2, y: 40, config: { enabled: "true", max_quote_chars: 80 }, description: "Stage 3 · Rules-only guard on supplier text, before any model reads it." },
+    { id: "read", type: "read_spec_text", column: 2, y: 260, config: { method: "rules", max_model_parts: 0 } },
+    { id: "match", type: "match_hard_specs", column: 2, y: 480, config: { rounding_dp: 6 }, description: "Stage 3 · Says which spec each rejected candidate fails." },
+    { id: "agent", type: "choose_substitute", column: 2, y: 700, config: { cap: 10, maxSteps: 8 } },
+    { id: "approve", type: "substitute_approval", column: 3, y: 40, config: { approver: "Engineering change coordinator" } },
+    { id: "rejected", type: "exception", column: 3, y: 280, title: "If the engineer rejects", description: "Back to Choose with the reason; the next qualifying part is offered." },
+    { id: "plan", type: "plan_switchover", column: 4, y: 40, config: { objective: "Zero stoppage → least scrap → earliest" }, description: "Stage 4 · The batch each affected line switches at." },
+    { id: "replan", type: "replan_switchover", column: 4, y: 260, config: { policy: "replan_daily" }, description: "Stage 5 · Moves the switch point as actual use, defects and delays come in." },
+    { id: "limits", type: "check_switch_limits", column: 4, y: 480, config: { maxMove: 3 } },
+    { id: "rollback", type: "exception", column: 4, y: 720, title: "If a move breaks a limit", description: "The move is rolled back to the switch point before it, and recorded." },
+    { id: "notice", type: "draft_change_notice", column: 4, y: 940, config: { recipients: ["Line supervisors"] }, description: "Stage 6 · A change notice for each affected line." },
+    { id: "po", type: "draft_purchase_order", column: 4, y: 1160, config: { recipients: ["Purchasing"] } },
+    { id: "write", type: "outbox", column: 4, y: 1380, config: { target: "Outbox", dryRun: "Dry run first" }, title: "Write to the outbox", description: "Dry run: nothing leaves the machine." },
+  ],
+  edges: [
+    ...chain("trigger", "load", "explode", "graph", "trace", "screen", "read", "match", "agent", "approve", "plan", "replan", "limits", "notice", "po", "write"),
+    ["approve", "rejected", "fail"],
+    ["limits", "rollback", "fail"],
+  ],
+};
+
 export const templates: Template[] = [
+  ecoTemplate,
   {
-    id: "weekly-margin",
-    title: "Weekly gross margin report",
-    description: "Explains gross margin by category and channel against plan, every Monday.",
+    id: "switch-watch",
+    title: "Daily switchover watch",
+    description: "Every morning, reports scrap and stoppage risk per plant for every open engineering change, and explains what moved.",
     kind: "analytics",
-    area: "finance",
-    subjectAreas: ["margin-sales", "plan-forecast"],
+    area: "production-planning",
+    subjectAreas: ["switchover"],
     steps: [
-      { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every Monday, 07:00" } },
-      { id: "read", type: "browse", column: 1, y: 40, config: { table: "margin_by_category" }, title: "Reads margin by category" },
-      { id: "breakdown", type: "margin-breakdown", column: 2, y: 40 },
-      { id: "variance", type: "plan-variance", column: 2, y: 260, config: { baseline: "Plan" } },
-      { id: "explain", type: "explain", column: 2, y: 480, config: { audience: "Finance team", length: 200 } },
+      { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every weekday, 07:00" } },
+      { id: "read", type: "browse", column: 1, y: 40, config: { table: "schedule" }, title: "Reads the schedule" },
+      { id: "stock", type: "usable_stock", column: 2, y: 40 },
+      { id: "explain", type: "explain", column: 2, y: 260, config: { audience: "Production planners", length: 150 } },
       { id: "check", type: "check-narrative", column: 3, y: 40, config: { tolerance: 0.5 } },
       { id: "fallback", type: "exception", column: 3, y: 280 },
-      { id: "render", type: "render", column: 4, y: 40, config: { format: "PDF and dashboard" } },
-      { id: "deliver", type: "deliver", column: 4, y: 260 },
+      { id: "dashboard", type: "dashboard", column: 4, y: 40, config: { name: "Switchover risk" } },
     ],
-    edges: [...chain("trigger", "read", "breakdown", "variance", "explain", "check", "render", "deliver"), ["check", "fallback", "fail"]],
+    edges: [...chain("trigger", "read", "stock", "explain", "check", "dashboard"), ["check", "fallback", "fail"]],
   },
   {
-    id: "campaign-spend",
-    title: "Campaign overspend alert",
-    description: "Checks spend against budget every morning and flags campaigns that run over.",
+    id: "recert-plan",
+    title: "Re-certification watch",
+    description: "Flags substitutes that need re-certification and how many days it adds to their lead time.",
     kind: "analytics",
-    area: "marketing",
-    subjectAreas: ["campaign-performance"],
-    steps: [
-      { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every weekday, 07:00" } },
-      { id: "read", type: "browse", column: 1, y: 40, config: { table: "ad_spend_daily" }, title: "Reads ad spend" },
-      { id: "attr", type: "attribution-compare", column: 2, y: 40, config: { baseline: "Plan" } },
-      { id: "guard", type: "spend-threshold", column: 3, y: 40, config: { limit: 10 } },
-      { id: "explain", type: "explain", column: 3, y: 260, config: { audience: "Leadership", length: 120 } },
-      { id: "flag", type: "flag", column: 4, y: 40, config: { channel: "Microsoft Teams" } },
-    ],
-    edges: chain("trigger", "read", "attr", "guard", "explain", "flag"),
-  },
-  {
-    id: "bounce-watch",
-    title: "Paid social bounce watch",
-    description: "Spots unusual bounce rates by channel and explains what changed.",
-    kind: "analytics",
-    area: "marketing",
-    subjectAreas: ["channel-traffic"],
-    steps: [
-      { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every weekday, 07:00" } },
-      { id: "read", type: "browse", column: 1, y: 40, config: { table: "traffic_daily" }, title: "Reads traffic" },
-      { id: "mix", type: "channel-mix", column: 2, y: 40, config: { grain: "Week" } },
-      { id: "flag-anomaly", type: "anomaly-flag", column: 3, y: 40, config: { limit: 15 } },
-      { id: "explain", type: "explain", column: 3, y: 260, config: { audience: "Leadership", length: 150 } },
-      { id: "dashboard", type: "dashboard", column: 4, y: 40, config: { name: "Channel health" } },
-    ],
-    edges: chain("trigger", "read", "mix", "flag-anomaly", "explain", "dashboard"),
-  },
-  {
-    id: "stuck-stock",
-    title: "Stuck stock: transfer, discount or wait",
-    description: "Finds stock with too much cover and recommends a move per product × store, for a merchandiser to approve.",
-    kind: "decision",
-    area: "merchandising",
-    subjectAreas: ["sales-stock-cover", "transfers-logistics", "pricing-promotions"],
+    area: "quality",
+    subjectAreas: ["certifications"],
     steps: [
       { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every Monday, 07:00" } },
-      { id: "load", type: "load-sales-stock", column: 1, y: 40, config: { table: "stock_weekly" } },
-      { id: "cover", type: "cover-threshold", column: 1, y: 260, config: { limit: 8 } },
-      { id: "sell", type: "sell-through-agg", column: 2, y: 40, config: { grain: "Product × store" } },
-      { id: "transfer", type: "transfer-feasibility", column: 2, y: 260, config: { limit: 5 } },
-      { id: "gain", type: "transfer-gain", column: 2, y: 480, config: { baseline: "Plan" } },
-      { id: "solver", type: "discount-solver", column: 2, y: 700, config: { audience: "Store managers" } },
-      { id: "verify", type: "check-narrative", column: 2, y: 920, config: { tolerance: 0.5 }, title: "Checks every figure", description: "Holds each recommendation to the data before anyone sees it." },
-      { id: "approve", type: "approval", column: 3, y: 40, config: { approver: "Merchandiser" } },
+      { id: "read", type: "browse", column: 1, y: 40, config: { table: "products" }, title: "Reads products and certs" },
+      { id: "recert", type: "recert_check", column: 2, y: 40, config: { limit: 30 } },
+      { id: "explain", type: "explain", column: 2, y: 260, config: { audience: "Quality engineers", length: 120 } },
+      { id: "flag", type: "flag", column: 4, y: 40, config: { channel: "Microsoft Teams" } },
+    ],
+    edges: chain("trigger", "read", "recert", "explain", "flag"),
+  },
+  {
+    id: "retrofit-offer",
+    title: "Retrofit offer to installed base",
+    description: "Finds installed-base customers who could take the substitute and reprices open custom quotes, for an account manager to approve.",
+    kind: "decision",
+    area: "sales-service",
+    subjectAreas: ["quotes-retrofit"],
+    steps: [
+      { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every Monday, 07:00" } },
+      { id: "read", type: "browse", column: 1, y: 40, config: { table: "installed_base" }, title: "Reads the installed base" },
+      { id: "reprice", type: "reprice_quotes", column: 2, y: 40, config: { baseline: "Plan" } },
+      { id: "find", type: "find_retrofit", column: 2, y: 260, config: { audience: "Account managers" } },
+      { id: "verify", type: "check-narrative", column: 2, y: 480, config: { tolerance: 0.5 }, title: "Checks every figure" },
+      { id: "approve", type: "approval", column: 3, y: 40, config: { approver: "Account manager" } },
       { id: "rejected", type: "exception", column: 3, y: 280, title: "If rejected", description: "Goes back to Decide with the approver's reason." },
       { id: "write", type: "outbox", column: 4, y: 40, config: { target: "Outbox", dryRun: "Dry run first" } },
     ],
-    edges: [...chain("trigger", "load", "cover", "sell", "transfer", "gain", "solver", "verify", "approve", "write"), ["approve", "rejected", "fail"]],
-  },
-  {
-    id: "send-time",
-    title: "Email send-time tuning",
-    description: "Moves each customer's send time towards their best open time, within a weekly change limit.",
-    kind: "process-optimization",
-    area: "marketing",
-    subjectAreas: ["email-lifecycle"],
-    steps: [
-      { id: "trigger", type: "trigger", column: 0, y: 40, config: { when: "Every Monday, 07:00" } },
-      { id: "read", type: "browse", column: 1, y: 40, config: { table: "email_events" }, title: "Reads email events" },
-      { id: "agg", type: "lifecycle-aggregate", column: 1, y: 260, config: { grain: "Week" } },
-      { id: "opt", type: "send-time-optimizer", column: 2, y: 40, config: { audience: "Leadership" } },
-      { id: "fatigue", type: "fatigue-guard", column: 2, y: 260, config: { limit: 3 } },
-      { id: "approve", type: "approval", column: 3, y: 40, config: { approver: "Marketing manager" } },
-      { id: "write", type: "outbox", column: 4, y: 40, config: { target: "Outbox", dryRun: "Dry run first" } },
-    ],
-    edges: chain("trigger", "read", "agg", "opt", "fatigue", "approve", "write"),
+    edges: [...chain("trigger", "read", "reprice", "find", "verify", "approve", "write"), ["approve", "rejected", "fail"]],
   },
 ];

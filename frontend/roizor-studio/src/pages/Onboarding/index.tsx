@@ -36,14 +36,18 @@ import { useMedia } from "@/lib/useMedia";
 import { useSession } from "@/lib/session";
 import { emptyIntake, setIntake, startUseCase, useUseCase, type Intake, type Spec } from "@/lib/spec";
 
-/** The sample use case: the weekly gross margin report, already composed */
+/** The sample use case: statement 4, a discontinued part switched to a substitute without scrap or stoppage */
 export function sampleSpec(): Spec {
   return {
-    kind: "analytics",
-    area: "finance",
-    values: { goal: sampleUseCase.goal, kpis: ["Gross margin %", "Margin vs plan"], recipients: ["Finance team"], frequency: "Every Monday, 07:00", compare: "Same period last year" },
-    touched: ["goal", "kpis", "recipients"],
-    subjects: ["margin-sales"],
+    kind: "process-optimization",
+    area: "engineering-change",
+    values: {
+      goal: sampleUseCase.goal,
+      kpis: ["Scrap value", "Stoppage hours", "Zero-stoppage pairs %", "Substitute accuracy %"],
+      approver: "Engineering change coordinator",
+    },
+    touched: ["goal", "kpis", "approver"],
+    subjects: ["parts-specs"],
     subjectsPicked: true,
     title: sampleUseCase.title,
     owner: "",
@@ -199,7 +203,7 @@ function StepKind({ intake, onDraft }: { intake: Intake; onDraft: (text: string)
         </div>
         <TextArea
           aria-label="Describe the use case"
-          placeholder="e.g. Every Monday, explain gross margin to the Finance team"
+          placeholder="e.g. When a supplier discontinues a part, switch every affected line to a substitute without scrap or stoppage"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onSubmitShortcut={draft}

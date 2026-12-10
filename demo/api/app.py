@@ -1,0 +1,398 @@
+# - It listens on 127.0.0.1 only.
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+import traceback
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from contract.manifest import load_manifest
+from usecase.run import ROOT, load_usecase, run_usecase
+
+USECASE_PATH = ROOT / "usecase" / "usecase.yaml"
+RUNS_DIR = ROOT / "runs"
+MAX_LIST = 200  # a longer output list is sent as a summary (count, sample, value counts)
+SAMPLE = 25  # rows of a summarised list sent as its sample
+MAX_DISTINCT = 12  # a text field with at most this many values gets value counts
+MAX_TAGS = 20  # a longer word list is a setting kept in usecase.yaml, not edited on the canvas
+
+app = FastAPI(title="ROIzor Studio API", version="0.1.0")
+
+
+# ---------- usecase.yaml and the manifests ----------
+
+
+def _usecase() -> Any:
+    try:
+        return load_usecase(USECASE_PATH)
+    except Exception as e:  # a broken yaml must show up in the Studio, not crash it
+        raise HTTPException(500, f"usecase.yaml can't be read: {e}") from e
+
+
+def _setting_kind(default: Any) -> str:
+    """How the Studio can edit a setting: plain values are editable on the canvas;
+    tables, mappings and the like stay in usecase.yaml."""
+    if isinstance(default, bool):
+        return "bool"
+    if isinstance(default, int | float):
+        return "number"
+    if isinstance(default, str):
+        return "text"
+    if (
+        isinstance(default, list)
+        and len(default) <= MAX_TAGS
+        and all(isinstance(x, str) for x in default)
+    ):
+        return "tags"
+    return "fixed"
+
+
+def _block_info(step: Any, blocks_dir: Path) -> dict[str, Any]:
+    folder = blocks_dir / step.block
+    manifest = load_manifest(folder / "manifest.yaml")
+    settings = []
+    for key, spec in manifest.settings.items():
+        value = step.settings.get(key, spec.default)
+        settings.append(
+            {
+                "key": key,
+                "kind": _setting_kind(spec.default),
+                "default": spec.default,
+                "value": value,
+                "description": spec.description,
+            }
+        )
+    return {
+        "name": manifest.name,
+        "step_id": step.id,
+        "version": manifest.version,
+        "description": manifest.description.strip(),
+        "use_when": manifest.use_when,
+        "not_for": manifest.not_for,
+        "inputs": [p.model_dump() for p in manifest.inputs],
+        "outputs": [p.model_dump() for p in manifest.outputs],
+        "data_needed": manifest.data_needed,
+        "writes": manifest.writes,
+        "needs_approval": manifest.needs_approval,
+        "use_case_types": list(manifest.use_case_types),
+        "settings": settings,
+        "has_tests": (folder / "test_block.py").exists(),
+    }
+
+
+def _data_dir(requested: str | None, default: str) -> Path:
+    path = (ROOT / (requested or default)).resolve()
+    if ROOT.resolve() not in path.parents and path != ROOT.resolve():
+        raise HTTPException(400, "data_dir must be inside the repo")
+    if "_key" in path.parts:
+        raise HTTPException(400, "the answer key folder is never read")
+    return path
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    uc = _usecase()
+    return {
+        "ok": True,
+        "usecase": uc.name,
+        "statement": uc.statement,
+        "ready_blocks": [s.block for s in uc.steps if s.type == "block"],
+    }
+
+
+@app.get("/api/usecase")
+def usecase() -> dict[str, Any]:
+    uc = _usecase()
+    data_dir = _data_dir(None, uc.data_dir)
+    return {
+        "name": uc.name,
+        "statement": uc.statement,
+        "description": uc.description,
+        "data_dir": uc.data_dir,
+        "data_ready": data_dir.is_dir() and any(data_dir.glob("*.csv")),
+        "steps": [s.model_dump() for s in uc.steps],
+        "results": uc.results,
+    }
+
+
+# ---------- The data dir's tables (the Data model page) ----------
+
+_TABLE_READERS = {".csv": "read_csv_auto", ".parquet": "read_parquet"}
+_tables_cache: dict[tuple[str, float], dict[str, Any]] = {}
+
+
+def _describe_tables(data_dir: Path) -> dict[str, Any]:
+    """Each top-level table file's columns (with DuckDB's type) and row count. Never descends into folders, so _key/
+    and the document folders are never read; meta.json is returned as is (it is not the answer key)."""
+    import duckdb
+
+    files = sorted(p for p in data_dir.iterdir() if p.is_file() and p.suffix.lower() in _TABLE_READERS)
+    stamp = max((p.stat().st_mtime for p in files), default=0.0)
+    key = (str(data_dir), stamp)
+    if key in _tables_cache:
+        return _tables_cache[key]
+    con = duckdb.connect()
+    tables = []
+    try:
+        for path in files:
+            src = f"{_TABLE_READERS[path.suffix.lower()]}('{str(path).replace(chr(39), chr(39) * 2)}')"
+            columns = [{"name": r[0], "type": r[1]} for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
+            rows = con.execute(f"SELECT count(*) FROM {src}").fetchone()
+            tables.append({"name": path.stem, "file": path.name, "rows": int(rows[0]) if rows else 0, "columns": columns})
+    finally:
+        con.close()
+    meta_path = data_dir / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
+    result = {"tables": tables, "meta": meta}
+    _tables_cache.clear()
+    _tables_cache[key] = result
+    return result
+
+
+@app.get("/api/data-model")
+def data_model(data_dir: str | None = None) -> dict[str, Any]:
+    uc = _usecase()
+    path = _data_dir(data_dir, uc.data_dir)
+    if not path.is_dir():
+        raise HTTPException(404, f"{path.relative_to(ROOT.resolve()).as_posix()} has no data yet: run make data")
+    return {"data_dir": path.relative_to(ROOT.resolve()).as_posix(), **_describe_tables(path)}
+
+
+@app.get("/api/blocks")
+def blocks() -> list[dict[str, Any]]:
+    uc = _usecase()
+    blocks_dir = ROOT / uc.blocks_dir
+    out = []
+    for step in uc.steps:
+        if step.type != "block":
+            continue
+        try:
+            out.append(_block_info(step, blocks_dir))
+        except Exception as e:
+            raise HTTPException(
+                500, f"block {step.block!r}: manifest can't be read: {e}"
+            ) from e
+    return out
+
+
+# ---------- Runs ----------
+
+_SUMMARY = re.compile(r"^\[(\d+)/(\d+)\]\s+(\S+)\s+(\S+)\s+(\S+)(?:\s+([\d.]+)s)?")
+
+
+class RunRequest(BaseModel):
+    data_dir: str | None = None
+    #: {step_id: {setting: value}}, applied on top of usecase.yaml
+    overrides: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
+def _summarise(items: list[Any]) -> dict[str, Any]:
+    """A long list (1,500 parsed specs, a graph's edges) as what a screen can use: how
+    many, a sample, and for each short text field of its rows, how often each value occurs
+    (style S1..free_form, parsed_by rule/failed...)."""
+    counts: dict[str, dict[str, int]] = {}
+    rows = [r for r in items if isinstance(r, dict)]
+    if rows:
+        for key in rows[0]:
+            values = [r.get(key) for r in rows]
+            if all(v is None or isinstance(v, str | bool) for v in values):
+                seen: dict[str, int] = {}
+                for v in values:
+                    seen[str(v)] = seen.get(str(v), 0) + 1
+                if len(seen) <= MAX_DISTINCT:
+                    counts[key] = seen
+    return {"__summary__": True, "count": len(items), "sample": items[:SAMPLE], "counts": counts}
+
+
+def _clip(value: Any) -> Any:
+    if isinstance(value, list):
+        if len(value) > MAX_LIST:
+            return _summarise(value)
+        return [_clip(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _clip(v) for k, v in value.items()}
+    return value
+
+
+class Job:
+    def __init__(self, req: RunRequest, data_dir: Path, steps: list[Any]) -> None:
+        self.id = uuid.uuid4().hex[:12]
+        self.req = req
+        self.data_dir = data_dir
+        self.started_at = datetime.now(UTC)
+        self.status = "running"  # running | ok | stopped | failed
+        self.error: str | None = None
+        self.log: list[str] = []
+        self.ms: int | None = None
+        self.run_id: str | None = None
+        self.record: dict[str, Any] | None = None
+        self.outputs: dict[str, Any] = {}
+        # Live progress, from the runner's one summary line per step
+        self.steps: list[dict[str, Any]] = [
+            {"step_id": s.id, "block": s.block, "status": "queued", "seconds": None}
+            for s in steps
+        ]
+        if self.steps:
+            self.steps[0]["status"] = "running"
+
+    def on_log(self, line: str) -> None:
+        self.log.append(line)
+        m = _SUMMARY.match(line.strip())
+        if not m:
+            return
+        index = int(m.group(1)) - 1
+        if 0 <= index < len(self.steps):
+            self.steps[index]["status"] = m.group(5)
+            self.steps[index]["seconds"] = float(m.group(6)) if m.group(6) else 0.0
+            if index + 1 < len(self.steps):
+                self.steps[index + 1]["status"] = "running"
+
+    def view(self, full: bool = True) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "job_id": self.id,
+            "run_id": self.run_id,
+            "status": self.status,
+            "error": self.error,
+            "started_at": self.started_at.isoformat(),
+            "ms": self.ms,
+            "data_dir": str(self.data_dir.relative_to(ROOT)),
+            "dry_run": True,
+            "steps": self.steps,
+        }
+        if full:
+            out["log"] = self.log
+            out["record"] = self.record
+            out["outputs"] = self.outputs
+        return out
+
+
+_jobs: dict[str, Job] = {}
+_lock = threading.Lock()
+
+
+def _run(job: Job) -> None:
+    started = time.perf_counter()
+    try:
+        result = run_usecase(
+            USECASE_PATH,
+            data_dir=job.data_dir,
+            dry_run=True,
+            unattended=True,
+            overrides=job.req.overrides,
+            log=job.on_log,
+            runs_dir=RUNS_DIR,
+        )
+        record = result.record
+        job.run_id = record.run_id
+        job.record = record.model_dump(mode="json")
+        job.outputs = {
+            step_id: _clip(out.model_dump(mode="json"))
+            for step_id, out in result.outputs.items()
+        }
+        # The record is the truth once the run is over
+        by_id = {s.step_id: s for s in record.steps}
+        for s in job.steps:
+            done = by_id.get(s["step_id"])
+            if done is None:
+                s["status"] = "skipped" if record.status != "ok" else s["status"]
+                continue
+            s["status"] = done.status
+            s["seconds"] = done.seconds
+            s["error"] = done.error
+        job.status = record.status
+        job.error = record.error
+    except Exception as e:
+        job.status = "failed"
+        job.error = f"{type(e).__name__}: {e}"
+        job.log.append(traceback.format_exc())
+        for s in job.steps:
+            if s["status"] in ("queued", "running"):
+                s["status"] = "skipped"
+    finally:
+        job.ms = round((time.perf_counter() - started) * 1000)
+        _lock.release()
+
+
+@app.post("/api/runs", status_code=202)
+def start_run(req: RunRequest) -> dict[str, Any]:
+    uc = _usecase()
+    data_dir = _data_dir(req.data_dir, uc.data_dir)
+    known = {s.id for s in uc.steps}
+    unknown = sorted(set(req.overrides) - known)
+    if unknown:
+        raise HTTPException(400, f"no step with id {', '.join(unknown)} in usecase.yaml")
+    if not _lock.acquire(blocking=False):
+        raise HTTPException(409, "a run is already going; wait for it to finish")
+    job = Job(req, data_dir, list(uc.steps))
+    _jobs[job.id] = job
+    threading.Thread(target=_run, args=(job,), daemon=True).start()
+    return {"job_id": job.id}
+
+
+@app.get("/api/runs/{job_id}")
+def run_status(job_id: str) -> dict[str, Any]:
+    job = _jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such run on this server")
+    return job.view()
+
+
+def _record_files() -> list[Path]:
+    return sorted(RUNS_DIR.glob("*.json"), reverse=True) if RUNS_DIR.is_dir() else []
+
+
+@app.get("/api/runs")
+def runs(limit: int = 30) -> dict[str, Any]:
+    records = []
+    for path in _record_files()[:limit]:
+        try:
+            r = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        records.append(
+            {
+                "file": path.name,
+                "run_id": r.get("run_id"),
+                "usecase": r.get("usecase"),
+                "started_at": r.get("started_at"),
+                "finished_at": r.get("finished_at"),
+                "status": r.get("status"),
+                "dry_run": r.get("dry_run"),
+                "model": r.get("model"),
+                "steps": [
+                    {
+                        "step_id": s.get("step_id"),
+                        "block": s.get("block"),
+                        "status": s.get("status"),
+                        "seconds": s.get("seconds"),
+                    }
+                    for s in r.get("steps", [])
+                ],
+                "total_cost_usd": r.get("total_cost_usd"),
+                "total_model_calls": r.get("total_model_calls"),
+            }
+        )
+    jobs = sorted(_jobs.values(), key=lambda j: j.started_at, reverse=True)
+    return {"jobs": [j.view(full=False) for j in jobs[:limit]], "records": records}
+
+
+@app.get("/api/records/{run_id}")
+def run_record(run_id: str) -> dict[str, Any]:
+    for path in _record_files():
+        try:
+            r: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if r.get("run_id") == run_id:
+            return r
+    raise HTTPException(404, "no run record with that id in runs/")
+

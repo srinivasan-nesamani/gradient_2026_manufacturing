@@ -4,6 +4,7 @@
  */
 import { allSubjectAreas, type SubjectBlockType } from "@/data/taxonomy";
 import { blockTypes, outputExamples, type StepKind } from "@/data/studio-mock";
+import { backendNow } from "@/lib/api";
 
 /** How each kind of step behaves in a run */
 const byKind: Record<StepKind, string> = {
@@ -32,6 +33,21 @@ const byType: Record<string, string> = {
   flag: "Sends a short notification by email or Teams when the run has something to report.",
   dashboard: "Publishes the results to a live dashboard that updates after each run.",
   outbox: "Writes the approved change to the target system – as a dry run first, and never without an approval before it.",
+  /* Statement 4: switch to a substitute part without scrap or stoppage */
+  load_data: "Checks types and keys, then builds the clean tables: parts, BOM, stock (usable = on_hand − quality_hold), schedule and scenarios.",
+  explode_bom: "Sums, over every BOM path from a product to a part, the product of qty_per along the path: the part's use per unit, and its depth.",
+  build_plant_graph: "Builds the knowledge graph from the clean tables – product → assembly → part, product → line → plant – and passes it on as data.",
+  trace_where_used: "Walks the graph for each event: every product, line and scheduled batch on or after notice_date that uses the part, and the certifications they need.",
+  screen_untrusted_text: "Guards supplier spec text before any AI reads it, with rules only: words off the spec vocabulary, instruction words and record ids are cut out or flagged, and the safe text goes to clean.part_text_safe.",
+  read_spec_text: "Turns each candidate's spec_text into dimensions, tolerance, rating with unit, material and certifications. Rules read the structured text; a model reads the free-form text, and its output is validated and repaired.",
+  match_hard_specs: "Applies the hard-spec rule: same family, every dimension within ± tolerance, rating at least the original's after unit conversion, the same material. Ranks by unit_cost, lead time + recert days, part_id, and says which spec each near-miss fails.",
+  choose_substitute: "The agent. With tools for the catalogue, the BOM graph, stock and lead times, it reviews only the unclear cases, then stops with a ranked shortlist and reasons – or reports that no part qualifies.",
+  substitute_approval: "The engineer approves the substitute once per event. Nothing is planned or ordered before that; after it, the switch point is tuned within limits.",
+  plan_switchover: "Picks each affected line's switch batch on scenario 0: zero stoppage first, then the least scrap at its plant, then the earliest – never before the first batch on or after expected arrival.",
+  replan_switchover: "Replays each scenario day by day and moves the switch point as actual use, defects and delays come in, using only rows dated before each move.",
+  check_switch_limits: "Holds every move to the limits – at most 3 batches a day, never before the expected-arrival floor – and rolls back any move that breaks them.",
+  draft_change_notice: "Writes one change notice per affected line to the outbox: the old part, the substitute and the switch batch.",
+  draft_purchase_order: "Writes a purchase order for the substitute, ordered on the notice date, to the outbox.",
 };
 
 const bySubjectType: Record<SubjectBlockType, string> = {
@@ -68,8 +84,10 @@ export function blockInfo(type: string): BlockInfo {
   const def = blockTypes[type];
   const area = allSubjectAreas.find((s) => s.blocks.some((b) => b.id === type));
   const sb = area?.blocks.find((b) => b.id === type);
-  const how = byType[type] ?? (sb ? bySubjectType[sb.type] : byKind[def.kind]);
-  const output = Object.keys(outputExamples[type] ?? {});
+  // A ready block (in usecase.yaml, through the Studio API) is described by its own manifest.yaml
+  const manifest = backendNow().state === "up" ? backendNow().blocks[type] : undefined;
+  const how = manifest?.description ?? byType[type] ?? (sb ? bySubjectType[sb.type] : byKind[def.kind]);
+  const output = manifest ? manifest.outputs.map((o) => o.name) : Object.keys(outputExamples[type] ?? {});
   return {
     how,
     from: area ? { name: area.name, tables: area.goldTables } : null,

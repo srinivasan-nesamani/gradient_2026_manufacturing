@@ -1,6 +1,7 @@
 /*
  * A step on the canvas, and the header above each stage column. Built from affectUI's Card and Badge.
  */
+import { isReady } from "@/lib/api";
 import { fmtMs } from "@/lib/useTestRuns";
 import { AlertIcon, DatabaseIcon } from "@/lib/icons";
 
@@ -32,7 +33,7 @@ export function StageHeader({ number, title, steps }: { number: number; title: s
 }
 
 /** Where a step is in a test run */
-export type RunState = "running" | "done" | "skipped";
+export type RunState = "running" | "done" | "skipped" | "failed";
 
 export type StepNodeProps = {
   type: string;
@@ -59,6 +60,7 @@ export function StepStatus({ needs = [], unset, off, kind, run, runMs }: { needs
   if (run === "running") return <Badge tone="info" dot>Running…</Badge>;
   if (run === "done") return <Badge tone="success" dot>{runMs != null ? `Done · ${fmtMs(runMs)}` : "Done"}</Badge>;
   if (run === "skipped") return <Badge dot className="status-skipped">Skipped</Badge>;
+  if (run === "failed") return <Badge tone="danger" dot>Failed</Badge>;
   if (off) return <Badge>Off</Badge>;
   if (unset) return <Badge tone="danger">Not configured</Badge>;
   if (needs.length) return <Badge tone="warning">Not connected</Badge>;
@@ -77,8 +79,10 @@ export function StepNode({ type, title, description, summary, needs = [], unset,
   const kind = def?.kind ?? "automated";
   const label = `${kindLabel[kind]}: ${title}${needs.length ? " – needs input" : ""}`;
   const time = run === "done" && runMs != null ? fmtMs(runMs) : null;
+  // A block usecase/usecase.yaml runs: a test run runs it for real through the Studio API
+  const live = isReady(type);
   return (
-    <div className="step" data-off={off || undefined} data-run={run}>
+    <div className="step" data-off={off || undefined} data-run={run} data-ready={live || undefined}>
       <Card interactive selected={selected} as="article">
         <CardHeader
           icon={<KindTile type={type} />}
@@ -87,7 +91,7 @@ export function StepNode({ type, title, description, summary, needs = [], unset,
               {title}
             </button>
           }
-          description={kindLabel[kind]}
+          description={live ? `${kindLabel[kind]} · in usecase.yaml` : kindLabel[kind]}
           action={<StepStatus needs={needs} unset={unset} off={off} kind={kind} run={run} />}
           titleAs="h4"
         />
