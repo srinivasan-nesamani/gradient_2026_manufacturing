@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: choose_substitute
+version: 0.1.0
+description: >
+  Confirms one substitute part per discontinuation event from a hard-spec
+  checker's ranked passes (its top choice; never re-ranked), or none when no part
+  qualifies. Writes one results record per event with the substitute, whether it
+  needs recertification, the single-spec near-misses, and evidence ids (event row,
+  catalogue rows of the original, the substitute and every near-miss). Marks an
+  event "needs_person" when nothing qualifies or the chosen part's spec text was
+  flagged by the injection screen. Code-only for now: use_agent is reserved for an
+  agent that settles unsure parts later.
+use_when:
+  - A ranked list of qualifying substitutes per event exists and a person must approve one pick per event.
+  - You need results records with evidence ids and a plain reason for every pick.
+not_for:
+  - Checking hard specs or ranking (match_hard_specs does that; this block trusts its ranking).
+  - Planning when to switch, or drafting orders and notices.
+inputs:
+  - name: candidates
+    type: list[EventMatch]
+    description: "match_hard_specs' events, field for field (event_id, ranked_passes, top_choice, rejected, unsure); wire as $candidates.events."
+  - name: events
+    type: list[EventTrace]
+    description: "trace_where_used's events, field for field; wire as $where_used.events. Uses event_id and part_id (the original part)."
+outputs:
+  - name: events
+    type: list[SubstituteChoice]
+    description: "Per event: event_id, substitute (part_id or null), needs_recert, rejected [{part_id, failed_spec}], evidence [{source, id, quote}], decided_by (code / agent / person), status (ok / needs_person), reasons."
+  - name: needs_person
+    type: int
+    description: Events a person must decide.
+  - name: summary
+    type: str
+data_needed:
+  - clean.parts_catalogue (part_id, spec_text), as load_data writes it
+  - clean.part_text_safe (part_id, safe_text), as screen_untrusted_text writes it
+  - clean.part_specs (part_id, text_flagged), as read_spec_text writes it
+writes: []
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  use_agent:
+    default: false
+    description: Reserved for the agent that settles unsure parts. Not built yet; when true the block notes it and code still decides.

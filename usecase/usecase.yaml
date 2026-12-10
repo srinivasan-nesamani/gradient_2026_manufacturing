@@ -40,9 +40,21 @@ steps:
     block: match_hard_specs
     inputs: {events: $where_used.events}
 
+  # Stage 4: confirm one substitute per event (block 7's top choice, or none) with
+  # evidence; marks events a person must decide. Prints the table to approve.
+  - id: choose
+    block: choose_substitute
+    inputs: {candidates: $candidates.events, events: $where_used.events}
+
+  # One approval for all events (dry run: recorded pending, run continues).
+  - id: ok_to_switch
+    type: approval
+    message: Approve the substitutes shown above?
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
-results: {}
+results:
+  events: $choose.events
 #  cases: $decide.cases          # each item: id fields + predicted fields + evidence
 # Each step is a block or an approval:
 #
