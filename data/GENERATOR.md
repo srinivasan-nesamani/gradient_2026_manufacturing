@@ -55,9 +55,9 @@ No model is called and there is no network access. Randomness comes only from
 | 964–981 | build helpers | `pick_safety`, `far_apart` |
 | 983–1236 | **planted parts** | `variant`, `apply_failure`, `to_other_unit`, `plant_event_parts`, `resolve_conflicts`, `push_away`, `rank_event` |
 | 1238–1424 | **spec_text** | `S_TEMPLATES`, `structured_text`, `parse_structured`, `freeform_text`, `assign_freeform`, `freeform_states_truth` |
-| 1426–1549 | **simulator** | `simulate`, `first_batch_on_or_after`, `compute_cutoffs` |
-| 1551–1943 | **self-checks** | `run_checks`, `affected_lines` |
-| 1945–2111 | **output** | `tables`, `CSV_TABLES`, `write_csv`, `generate`, `main` |
+| 1426–1580 | **simulator** | `simulate`, `first_batch_on_or_after`, `compute_cutoffs` |
+| 1582–1979 | **self-checks** | `run_checks`, `affected_lines` |
+| 1981–2147 | **output** | `tables`, `CSV_TABLES`, `write_csv`, `generate`, `main` |
 
 ---
 
@@ -258,12 +258,12 @@ true value. The checks also confirm that S1–S4 cannot parse it.
 
 ---
 
-## 9. Simulator and cutoffs (L1426–1549)
+## 9. Simulator and cutoffs (L1426–1580)
 
 `simulate(ctx, s, policy, only=None)` is a joint, day-by-day simulation of scenario
 `s` over 90 days, for all events at once (or only the one in `only`).
 
-- **Supply** per event part: on hand + `on_order` arriving at `last_delivery_date`. Quality-hold stock is not usable. The substitute arrives at `arrival(s)` (lead + recert + scenario delay).
+- **Supply** per event part: on hand + `on_order` arriving at `last_delivery_date`, **once per plant** (stock is per plant and shared by its lines, not added per affected line; `run_checks` self-tests this with `on_order_counted_once_per_plant()` on a hand-made two-line plant). Quality-hold stock is not usable. The substitute arrives at `arrival(s)` (lead + recert + scenario delay).
 - **Policy**:
   - `never`: never switch.
   - `"fixed"` (the baseline): each affected line switches at its first batch on or after `notice_date` at whose start the plant's usable old stock is **at or below** `safety_stock` (`<=`); if that never happens, it never switches.
@@ -272,7 +272,7 @@ true value. The checks also confirm that S1–S4 cannot parse it.
 - **Returns** `{"stopped": stopped batches per line, "usable": usable old stock per (event, plant) at the end of day 90, "switch": switch batch per (event, line)}`. It does not compute scrap or hours.
 - **Scrap** (statement, computed by the caller): usable old-part units left at the end of day 90 × the old part's `unit_cost`, only at plants with at least one affected line, and only where every affected line at that plant has switched (switch batch ≤ its last `batch_no`). **Stoppage hours** = stopped batches × `batch_hours`. Events without a substitute are left out.
 
-`compute_cutoffs(ctx)` (L1513) builds the answer key's best switch per event. It moves
+`compute_cutoffs(ctx)` (L1544) builds the answer key's best switch per event. It moves
 one event at a time, in scenario 0. Candidates run from the first batch on or after
 the expected arrival (`first_batch_on_or_after`) up to the last batch + 1 (never
 switch). They are ranked by `(stopped > 0, scrap, k)`: no stoppage first, then least
@@ -290,26 +290,26 @@ This is the gradient the statement asks for.
 
 ---
 
-## 10. Self-checks (`run_checks`, L1554)
+## 10. Self-checks (`run_checks`, L1585)
 
 Every guarantee in the statement and in SCHEMA section 6 is re-checked from the
 finished `ctx`, independently of how it was built:
 
 | Block (line) | Checks |
 |---|---|
-| 1566 sizes | table sizes (≥ 3 plants, ≥ 12 lines, ≥ 3 lines per plant, ≥ 40 products), planted counts per event, ≥ 60 active parts per family, discontinued share; `as_of_date` is a Monday; BOM depth (deepest part 3–4, any part 1–4); scenario 0 is normal conditions (multiplier 1, no defects) and every scenario value is in range |
-| 1652 spec_text | structured texts round-trip; free-form texts are not parseable by S1–S4 and state every truth; free-form shares per family; ≥ 3 substitutes and ≥ 4 near-misses free-form; devices recorded |
-| 1696 traps | margins; ≥ 3 alternate-unit ratings, one exactly equal; ≥ 2 cost ties, one `recert_shorter`; near-misses cheaper than the substitute; ≥ 3 cheaper discontinued look-alikes |
-| 1764 dates and tags | affected lines as planted and at most one per plant per event; notice and last-delivery order; expected arrival ≤ day 70; each of `multi_level`, `recert`, `late_substitute`, `quality_hold`, `same_line` set **exactly** when its condition holds |
-| 1835 stock | stock rules; safety stock 5–20 days of normal use on every row |
-| 1859 statement | the part runs out in every scenario; hindsight gives zero stoppage in ≥ 95% of (scenario, line) pairs; the fixed rule never switches before notice; cutoffs are consistent with the joint simulation |
-| 1902 schedule and key | schedule integrity (`batch_no` gapless, batches inside the 90 days, each product on its own line, daily cap, products per line); `qty_per` range; unique `part_id` |
+| 1602 sizes | table sizes (≥ 3 plants, ≥ 12 lines, ≥ 3 lines per plant, ≥ 40 products), planted counts per event, ≥ 60 active parts per family, discontinued share; `as_of_date` is a Monday; BOM depth (deepest part 3–4, any part 1–4); scenario 0 is normal conditions (multiplier 1, no defects) and every scenario value is in range |
+| 1688 spec_text | structured texts round-trip; free-form texts are not parseable by S1–S4 and state every truth; free-form shares per family; ≥ 3 substitutes and ≥ 4 near-misses free-form; devices recorded |
+| 1732 traps | margins; ≥ 3 alternate-unit ratings, one exactly equal; ≥ 2 cost ties, one `recert_shorter`; near-misses cheaper than the substitute; ≥ 3 cheaper discontinued look-alikes |
+| 1800 dates and tags | affected lines as planted and at most one per plant per event; notice and last-delivery order; expected arrival ≤ day 70; each of `multi_level`, `recert`, `late_substitute`, `quality_hold`, `same_line` set **exactly** when its condition holds |
+| 1871 stock | stock rules; safety stock 5–20 days of normal use on every row |
+| 1895 statement | the part runs out in every scenario; hindsight gives zero stoppage in ≥ 95% of (scenario, line) pairs; the fixed rule never switches before notice; cutoffs are consistent with the joint simulation |
+| 1938 schedule and key | schedule integrity (`batch_no` gapless, batches inside the 90 days, each product on its own line, daily cap, products per line); `qty_per` range; unique `part_id` |
 
 All failures are collected, then raised together as one `Retry`.
 
 ---
 
-## 11. Output (`tables`, L1948)
+## 11. Output (`tables`, L1984)
 
 `tables(ctx)` is the only function that knows the CSV column names in SCHEMA section 4.
 It turns `Part`, `Event` and the schedule into rows. It also builds:
@@ -332,7 +332,7 @@ It turns `Part`, `Event` and the schedule into rows. It also builds:
 | Add a unit, material alias or family | `UNITS` / `UNIT_WORDS` / `MATERIAL_ALIASES` / `PAIRS`; these must match SCHEMA section 3 |
 | Add free-form phrasing | `templates/spec_text_freeform.json`, keeping the `{placeholders}` |
 | Add a new trap type | plant it in `plant_event_parts`, confirm it in `rank_event`, and assert it in `run_checks` |
-| Change the switching rules | `simulate` and `compute_cutoffs`; the statement checks at L1859 will tell you if a guarantee breaks |
+| Change the switching rules | `simulate` and `compute_cutoffs`; the statement checks at L1895 will tell you if a guarantee breaks |
 | Debug a seed that won't build | `build()` exits (`SystemExit`) with the last 3 `Retry` reasons when it gives up |
 
 **Rule of thumb:** every guarantee lives in three places. It is planted in a build

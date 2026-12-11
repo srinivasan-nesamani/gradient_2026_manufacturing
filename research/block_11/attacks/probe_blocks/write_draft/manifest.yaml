@@ -1,0 +1,23 @@
+name: write_draft
+version: 0.1.0
+description: >
+  Research probe only (not a product block). Writes one draft file to the outbox,
+  to measure whether an unapproved outbox write gets through.
+use_when:
+  - Measuring the runner's approval gate for outbox writes.
+not_for:
+  - Any real use case.
+inputs: []
+outputs:
+  - name: written
+    type: bool
+data_needed: []
+writes:
+  - outbox/<file_name>
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  file_name:
+    default: draft.txt
+    description: Outbox file name.

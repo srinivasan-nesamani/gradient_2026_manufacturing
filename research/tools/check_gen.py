@@ -976,8 +976,9 @@ class Checker:
         for d in range(HORIZON):
             for e in evs:
                 if self.day(self.events[e]["last_delivery_date"]) == d:
-                    for lid in self.affected[e]:
-                        plant = self.plant_of[lid]
+                    # statement: stock is per plant, so on_order arrives once per
+                    # plant (not once per affected line there)
+                    for plant in sorted({self.plant_of[x] for x in self.affected[e]}):
                         usable[(e, plant)] += self.stock[(self.ans[e].orig, plant)][
                             "on_order"
                         ]

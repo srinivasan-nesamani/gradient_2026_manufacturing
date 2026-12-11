@@ -19,6 +19,8 @@ examples/*/data/out/
 examples/*/outbox/
 _key/
 research/results.json
+# Durable replay checkpoints (make eval; --no-checkpoint turns them off).
+research/.checkpoints/
 examples/*/research/results.json
 research/*/attacks/data/
 # Generator labels for the blind hand-labelling set: kept out of git until hand

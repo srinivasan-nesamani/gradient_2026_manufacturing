@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: plan_switchover
+version: 1.0.0
+description: >
+  Plans, before day 1, the batch from which each affected production line uses an
+  approved substitute part instead of a discontinued one. Replays the old part's
+  plant stock under normal use (batches in date, line, batch order; usable stock =
+  on hand minus quality hold; open orders arrive on the last delivery date; batch
+  need rounded to 6 decimals then up) and picks per line the latest batch the old
+  stock still covers (least scrap, no stoppage), never before the first batch on
+  or after the substitute's expected arrival (lead time plus recertification).
+  When the substitute arrives after the stock runs out, switches at the arrival
+  batch and reports the expected stoppage. Lines sharing a plant's stock are
+  planned in line order. Writes the plan with expected scrap, stoppage, run-out
+  and days of cover, and switches records (the same plan for every scenario, no
+  moves) for scoring.
+use_when:
+  - Substitutes are approved and you need one switch point per affected line before production starts.
+  - You want the "optimise once on normal use" plan as a baseline or as the start point for daily re-planning.
+not_for:
+  - Re-planning during the horizon as actual use and delays become known (replan_switchover does that).
+  - Choosing the substitute or checking move limits.
+inputs:
+  - name: events
+    type: list[ChosenEvent]
+    description: "choose_substitute's events, field for field; wire as $choose.events. Events whose substitute is null are skipped (nothing to plan)."
+  - name: where_used
+    type: list[EventTrace]
+    description: "trace_where_used's events, field for field; wire as $where_used.events. Uses each event's affected lines."
+outputs:
+  - name: switches
+    type: list[SwitchRecord]
+    description: "results switches records: event_id, line_id, scenario_id (every id in clean.scenarios), switch_batch_no (null = no switch), moves [], evidence (stock row of the old part at the line's plant, the event row, the switch batch)."
+  - name: plans
+    type: list[LinePlan]
+    description: The kpi.switch_plan rows.
+  - name: planned_switches
+    type: list[PlannedSwitch]
+    description: "event_id, line_id, planned_switch_batch: the shape draft_change_notice reads."
+  - name: plant_quantities
+    type: list[PlantQuantity]
+    description: "event_id, plant_id, scenario_zero_need (substitute units from the switch to the horizon end, normal use), safety_stock_buffer (the old part's safety stock there): the shape draft_purchase_order reads."
+  - name: summary
+    type: str
+data_needed:
+  - clean.schedule (line_id, batch_no, date, product_id, batch_qty), clean.lines (line_id, plant_id, batch_hours), clean.stock (part_id, plant_id, on_hand, on_order, quality_hold_qty, safety_stock), clean.discontinuations (event_id, part_id, notice_date, last_delivery_date), clean.parts_catalogue (part_id, lead_time_days, unit_cost), clean.scenarios (scenario_id), as load_data writes them
+  - kpi.part_use (product_id, part_id, use_per_unit), as explode_bom writes it
+  - meta.json as_of_date and params.recert_days
+writes:
+  - "kpi.switch_plan (event_id, plant_id, line_id, switch_batch_no, earliest_batch_no, runout_batch_no, runout_date, expected_scrap_units, expected_scrap_usd, expected_stopped_batches, expected_stopped_hours, days_of_cover, safe_window_batches, reason)"
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings:
+  margin_batches:
+    default: 0
+    description: Switch this many batches earlier than the last covered batch (never before the arrival batch); a buffer against higher use than normal. Tuned in research.
+  horizon_days:
+    default: 90
+    description: Simulated days from as_of_date.
+  rounding_mode:
+    default: ROUND_HALF_EVEN
+    description: Rounding of batch need to 6 decimals before rounding up (the generator uses half-even; open question DESIGN §7 #8).

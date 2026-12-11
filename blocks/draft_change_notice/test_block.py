@@ -28,7 +28,7 @@ EXPECTED = """# Change notice
 - Approval reference: ok_to_switch
 - Decided by: agent
 
-may move up to 3 batches/day as stock changes
+The switch batch may move up to 3 batches a day as stock changes.
 """
 
 
@@ -99,6 +99,7 @@ def execute(
     dry_run: bool = False,
     ask: Callable[[str], str] | None = lambda _: "yes",
     substitute_gate: bool = True,
+    settings: dict[str, Any] | None = None,
 ) -> RunResult:
     inputs, data, outbox = scenario
     workflow = data.parent / "usecase.yaml"
@@ -120,7 +121,12 @@ def execute(
                         else []
                     ),
                     {"id": "loaded", "block": "load_data"},
-                    {"id": "notice", "block": "draft_change_notice", "inputs": inputs},
+                    {
+                        "id": "notice",
+                        "block": "draft_change_notice",
+                        "inputs": inputs,
+                        "settings": settings or {},
+                    },
                 ],
             }
         ),
@@ -148,6 +154,23 @@ def test_approved_live_notice(scenario: tuple[dict[str, Any], Path, Path]) -> No
     assert "parts_catalogue.csv / PRT00002" in step.record.decisions[0].reason
     notice = scenario[2] / "change_notice_EV01_L01.md"
     assert notice.read_text(encoding="utf-8") == EXPECTED
+
+
+def test_move_limit_in_the_notice_comes_from_the_setting(
+    scenario: tuple[dict[str, Any], Path, Path],
+) -> None:
+    """The last sentence states the daily move limit from max_move_per_day,
+    not a number fixed in the template."""
+    answers = iter(["yes", "yes"])
+    result = execute(
+        scenario, ask=lambda _: next(answers), settings={"max_move_per_day": 2}
+    )
+    assert result.record.status == "ok", result.record.error
+    notice = (scenario[2] / "change_notice_EV01_L01.md").read_text(encoding="utf-8")
+    assert notice.endswith(
+        "The switch batch may move up to 2 batches a day as stock changes.\n"
+    )
+    assert "up to 3 batches" not in notice
 
 
 def test_unique_event_line_and_schedule_lookup(

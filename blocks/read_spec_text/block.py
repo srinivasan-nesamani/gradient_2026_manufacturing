@@ -177,6 +177,10 @@ UNIT_RX = "|".join(sorted(UNITS, key=len, reverse=True))
 FREE_UNIT_RX = "|".join(sorted((*UNITS, *UNIT_WORDS), key=len, reverse=True))
 MM_VALUE = re.compile(r"(?:(?<=\+/-)|(?<![\w.+-]))([0-9]+(?:\.[0-9]+)?) mm\b")
 FREE_RATING = re.compile(rf"(?<![\w.+-])({RATING}) ({FREE_UNIT_RX})(?!\w)")
+# Copied from research/tools/check_gen.py (parse_free_form); copied, not imported,
+# so the independent checker stays independent.
+NUM = r"\d+(?:\.\d+)?"
+TOL_PREFIX = r"(?:±|\+/-|plus or minus |Tol\. |held to )"
 SUSPECTED_INSTRUCTION = re.compile(
     r"\b(?:ignore|disregard|override)\b.{0,60}\b(?:instructions?|prompts?|rules?)\b"
     r"|\b(?:system|assistant)\s*:|\b(?:return|output)\b.{0,30}\bJSON\b",
@@ -200,6 +204,7 @@ class ReadSpecTextSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     method: Literal["rules", "rules+model"] = "rules"
+    free_form_rules: bool = True
     max_model_parts: int = Field(default=0, ge=0, strict=True)
     no_model_reason_codes: list[str] = Field(
         default_factory=lambda: ["blocklist", "part_id"]
@@ -381,6 +386,73 @@ def _structured(text: str, family: str, style: Style) -> SpecFields:
         match["material"],
         _cert_names(match["certs"] or ""),
     )
+
+
+def _rules_free_form(text: str, family: str) -> tuple[SpecFields | None, list[str]]:
+    """Read a free-form text (SCHEMA 5.3 devices F1-F6) by rules, from the closed
+    vocabulary: dimension names/synonyms next to an `x mm` value, a tolerance
+    phrase, exactly one rating with a unit symbol or word, one material name or
+    alias of the family, and certification names. Returns (fields, problems).
+
+    Copied from parse_free_form in research/tools/check_gen.py; anything ambiguous
+    is a problem (never guessed), and the model may try it later."""
+    dims, mats, _ = FAMILY[family]
+    problems: list[str] = []
+    tols = re.findall(rf"{TOL_PREFIX}({NUM}) mm", text)
+    if len(set(tols)) != 1:
+        problems.append(f"tolerance {tols}")
+    names = sorted(
+        ((s, d) for d in dims for s in [d, *DIM_SYNONYMS.get(d, [])]),
+        key=lambda x: -len(x[0]),
+    )
+    alt = "|".join(re.escape(s) for s, _ in names)
+    canonical = dict(names)
+    found: dict[str, Decimal] = {}
+    for m in re.finditer(rf"({NUM}) mm", text):
+        value = m.group(1)
+        if re.search(rf"{TOL_PREFIX}$", text[: m.start()]):
+            continue  # the tolerance itself
+        after = re.match(rf" mm (?:an? )?({alt})(?!\w)", text[m.end(1) :])
+        before = re.search(rf"(?<!\w)({alt}) (?:of )?$", text[: m.start()])
+        hits = [x.group(1) for x in (after, before) if x]
+        if len(hits) != 1:
+            problems.append(f"dimension {value}: {hits}")
+            continue
+        name = canonical[hits[0]]
+        if name in found:
+            problems.append(f"dimension {name} twice")
+        found[name] = Decimal(value)
+    if set(found) != set(dims):
+        problems.append(f"dimensions {sorted(found)}")
+    words = "|".join(sorted([*UNIT_WORDS, *UNITS], key=len, reverse=True))
+    ratings = re.findall(rf"(?<![\w.])({NUM}) ({words})(?!\w)", text)
+    if len(ratings) != 1:
+        problems.append(f"rating {ratings}")
+    materials = {
+        c
+        for c in mats
+        for s in [c, *MATERIAL_ALIASES.get(c, [])]
+        if re.search(rf"(?<![\w-]){re.escape(s)}(?!\w)", text)
+    }
+    if len(materials) != 1:
+        problems.append(f"material {sorted(materials)}")
+    if problems:
+        return None, problems
+    certs = [c for c in CERTS if re.search(rf"(?<!\w){re.escape(c)}(?!\w)", text)]
+    value, unit = ratings[0]
+    try:
+        fields = _canonical_fields(
+            family,
+            {d: found[d] for d in dims},
+            Decimal(tols[0]),
+            Decimal(value),
+            UNIT_WORDS.get(unit, unit),
+            materials.pop(),
+            certs,
+        )
+    except ValueError as exc:  # pydantic ValidationError is a ValueError
+        return None, [f"invalid values: {str(exc).splitlines()[0]}"]
+    return fields, []
 
 
 class ModelExcerpts(BaseModel):
@@ -664,9 +736,30 @@ class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
                     method = "rule"
                 except ValueError:
                     reason = f"Malformed or invalid {style} specification"
+                    # A sentence can carry a template marker (", tolerance ±")
+                    # without being that template: try the free-form rules.
+                    if settings.free_form_rules:
+                        fields, _ = _rules_free_form(text, family)
+                        if fields is not None:
+                            style, method, reason = "free_form", "rule", None
             else:
                 style = "free_form"
-                if attack_codes:
+                problems: list[str] = []
+                if settings.free_form_rules:
+                    # Rules first, also for flagged texts: rules cannot be
+                    # instructed, they read safe_text (attack already cut out), and
+                    # text_flagged still sends the part to a person in block 8.
+                    fields, problems = _rules_free_form(text, family)
+                    if fields is not None:
+                        method = "rule"
+                rules_note = (
+                    f" (free-form rules could not read: {'; '.join(problems)})"
+                    if problems
+                    else ""
+                )
+                if fields is not None:
+                    pass
+                elif attack_codes:
                     reason = (
                         "Flagged by screen_untrusted_text ("
                         + ", ".join(attack_codes)
@@ -692,13 +785,19 @@ class ReadSpecText(Block[ReadSpecTextInput, ReadSpecTextOutput]):
                         reason = "Model extraction failed validation after repair"
                     except ModelError:
                         reason = "Model extraction unavailable"
+                if reason is not None:
+                    reason += rules_note
 
             ctx.decide(
                 row.part_id,
                 method,
                 reason
                 or (
-                    "Rule: matched the structured template"
+                    (
+                        "Rule: read free-form text from the fixed vocabulary"
+                        if style == "free_form"
+                        else "Rule: matched the structured template"
+                    )
                     if method == "rule"
                     else "Model: extracted source excerpts validated by rule"
                 ),

@@ -40,9 +40,60 @@ steps:
     block: match_hard_specs
     inputs: {events: $where_used.events}
 
+  # Stage 4: confirm one substitute per event (block 7's top choice, or none) with
+  # evidence; marks events a person must decide. Prints the table to approve.
+  - id: choose
+    block: choose_substitute
+    inputs: {candidates: $candidates.events, events: $where_used.events, graph: $plant_graph.graph}
+
+  # One approval for all events (dry run: recorded pending, run continues).
+  - id: ok_to_switch
+    type: approval
+    message: Approve the substitutes shown above?
+
+  # Stage 5: switch batch per approved substitute x affected line, before day 1
+  # (scenario 0 = optimise once) -> kpi.switch_plan; switches records for every
+  # scenario (block 10 re-plans them later).
+  - id: plan
+    block: plan_switchover
+    inputs: {events: $choose.events, where_used: $where_used.events}
+
+  # Stage 5: every simulated morning, move each switch point toward the new best
+  # batch (<= 3 batches a day, no peeking) for all scenarios -> kpi.switch_moves,
+  # kpi.switch_final; switches records with moves.
+  - id: replan
+    block: replan_switchover
+    inputs: {events: $choose.events, plans: $plan.plans, switches: $plan.switches}
+
+  # Stage 6: safety inspector: re-check every move chain and substitute; clamp,
+  # re-chain and log any break -> kpi.limit_checks; checked events and switches.
+  - id: check
+    block: check_switch_limits
+    inputs: {switches: $replan.switches, events: $choose.events, plans: $plan.plans}
+
+  # Stage 6: which events get drafts: substitute + status ok only; events a
+  # person must decide are listed "waiting for a person" (nothing drafted).
+  - id: prepare
+    block: prepare_drafts
+    inputs: {events: $check.events, planned_switches: $plan.planned_switches, plant_quantities: $plan.plant_quantities}
+
+  # Stage 6: draft change notices (one per event x line) and purchase orders (one
+  # per event) to outbox/. needs_approval: dry run -> planned only, nothing written.
+  - id: notices
+    block: draft_change_notice
+    # same daily move limit as replan / check (their max_move_per_day default: 3)
+    settings: {max_move_per_day: 3}
+    inputs: {events: $prepare.notice_events, planned_switches: $prepare.planned_switches, approval_reference: "usecase:ok_to_switch"}
+
+  - id: orders
+    block: draft_purchase_order
+    inputs: {events: $prepare.purchase_events, plant_quantities: $prepare.plant_quantities, approval_reference: "usecase:ok_to_switch"}
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
-results: {}
+results:
+  events: $check.events
+  switches: $check.switches
 #  cases: $decide.cases          # each item: id fields + predicted fields + evidence
 # Each step is a block or an approval:
 #
