@@ -41,13 +41,14 @@ const byType: Record<string, string> = {
   screen_untrusted_text: "Guards supplier spec text before any AI reads it, with rules only: words off the spec vocabulary, instruction words and record ids are cut out or flagged, and the safe text goes to clean.part_text_safe.",
   read_spec_text: "Turns each candidate's spec_text into dimensions, tolerance, rating with unit, material and certifications. Rules read the structured text; a model reads the free-form text, and its output is validated and repaired.",
   match_hard_specs: "Applies the hard-spec rule: same family, every dimension within ± tolerance, rating at least the original's after unit conversion, the same material. Ranks by unit_cost, lead time + recert days, part_id, and says which spec each near-miss fails.",
-  choose_substitute: "The agent. With tools for the catalogue, the BOM graph, stock and lead times, it reviews only the unclear cases, then stops with a ranked shortlist and reasons – or reports that no part qualifies.",
+  choose_substitute: "Confirms one substitute per event – the hard-spec checker's top choice, or none – with evidence quotes. With use_agent on and a model, an agent reviews the unclear events with lookup tools; code re-checks its answer, and anything it can't settle goes to a person.",
   substitute_approval: "The engineer approves the substitute once per event. Nothing is planned or ordered before that; after it, the switch point is tuned within limits.",
   plan_switchover: "Picks each affected line's switch batch on scenario 0: zero stoppage first, then the least scrap at its plant, then the earliest – never before the first batch on or after expected arrival.",
   replan_switchover: "Replays each scenario day by day and moves the switch point as actual use, defects and delays come in, using only rows dated before each move.",
-  check_switch_limits: "Holds every move to the limits – at most 3 batches a day, never before the expected-arrival floor – and rolls back any move that breaks them.",
+  check_switch_limits: "The safety inspector: re-checks every move chain – at most 3 batches a day, never before the expected-arrival floor, only batches not yet run – and clamps, re-chains and logs any break.",
+  prepare_drafts: "Decides which events get drafts: only those with a substitute and status ok. Events a person must still decide get no notice and no order, and are listed as waiting.",
   draft_change_notice: "Writes one change notice per affected line to the outbox: the old part, the substitute and the switch batch.",
-  draft_purchase_order: "Writes a purchase order for the substitute, ordered on the notice date, to the outbox.",
+  draft_purchase_order: "Writes one purchase order per event to the outbox: each plant's need from the switch to the horizon, plus the old part's safety stock.",
 };
 
 const bySubjectType: Record<SubjectBlockType, string> = {

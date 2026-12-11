@@ -59,6 +59,56 @@ export type ApiJob = {
   steps: ApiJobStep[];
   log?: string[];
   outputs?: Record<string, Record<string, unknown>>;
+  /** The run record (steps with their decisions and planned writes) */
+  record?: { steps?: { step_id: string; block: string | null; status: string; record?: { writes?: { kind: string; target: string; detail: string }[]; decisions?: { subject: string; decision: string; reason: string }[] } | null }[] } | null;
+  /** One row per event x line: the plan and what re-planning did across the scenarios */
+  digest?: { lines: SwitchLine[] } | null;
+};
+
+export type SwitchLine = {
+  event_id: string;
+  plant_id: string;
+  line_id: string;
+  switch_batch_no: number | null;
+  earliest_batch_no: number;
+  runout_batch_no: number | null;
+  runout_date: string | null;
+  expected_scrap_units: number;
+  expected_scrap_usd: string;
+  expected_stopped_batches: number;
+  expected_stopped_hours: number;
+  days_of_cover: string;
+  safe_window_batches: number;
+  reason: string;
+  scenarios: number;
+  zero_stoppage: number;
+  stopped_batches: number;
+  stopped_hours: number;
+  moves: number;
+  moved_scenarios: number;
+  final_min: number | null;
+  final_max: number | null;
+};
+
+export type SwitchMove = { date: string; from_batch: number | null; to_batch: number };
+export type LineDetail = {
+  event_id: string;
+  line_id: string;
+  plan: SwitchLine | null;
+  finals: { scenario_id: number; planned_batch_no: number; switch_batch_no: number | null; moves: number; moved_batches: number; stopped_batches: number; stopped_hours: number }[];
+  switches: { scenario_id: number; switch_batch_no: number | null; moves: SwitchMove[] }[];
+  checks: { scenario_id: number; date: string; check: string; before: string; after: string; action: string }[];
+};
+
+export type ChosenEvent = {
+  event_id: string;
+  substitute: string | null;
+  needs_recert: boolean;
+  rejected: { part_id: string; failed_spec: string }[];
+  evidence: { source: string; id: string; quote: string | null }[];
+  decided_by: string;
+  status: string;
+  reasons: string[];
 };
 
 export type ApiRecordSummary = {
@@ -112,6 +162,7 @@ export const api = {
   run: (jobId: string) => call<ApiJob>(`/runs/${jobId}`),
   runs: () => call<{ jobs: ApiJob[]; records: ApiRecordSummary[] }>("/runs"),
   dataModel: () => call<ApiDataModel>("/data-model"),
+  line: (jobId: string, eventId: string, lineId: string) => call<LineDetail>(`/runs/${jobId}/lines/${eventId}/${lineId}`),
 };
 
 /** The data dir's tables as GET /api/data-model reads them: columns with DuckDB's types, row counts, meta.json */
@@ -156,6 +207,9 @@ export const isReady = (type: string) => backend.state === "up" && type in backe
 const textChoices: Record<string, string[]> = {
   on_issue: ["drop_row", "fail"],
   method: ["rules", "rules+model"],
+  agent_scope: ["unclear", "all"],
+  forecast_stat: ["max", "mean"],
+  rounding_mode: ["ROUND_HALF_EVEN", "ROUND_HALF_UP"],
 };
 
 /** The canvas fields for a ready block's plain settings; tables and mappings stay in usecase.yaml */

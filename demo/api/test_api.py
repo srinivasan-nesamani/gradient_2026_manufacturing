@@ -77,18 +77,28 @@ def test_a_dry_run_runs_every_ready_step_and_returns_its_outputs() -> None:
     r = client.post("/api/runs", json={"overrides": {"bom": {"max_depth": 6}}})
     assert r.status_code == 202
     job_id = r.json()["job_id"]
-    for _ in range(600):
+    for _ in range(1800):
         view = client.get(f"/api/runs/{job_id}").json()
         if view["status"] != "running":
             break
         time.sleep(0.1)
     assert view["status"] == "ok", view["error"]
     assert view["dry_run"] is True
-    assert [s["status"] for s in view["steps"]] == ["ok"] * len(view["steps"])
+    # Every block step runs; the approval step is recorded pending (dry run, never asked)
+    assert {s["status"] for s in view["steps"] if s["block"]} == {"ok"}
+    assert {s["status"] for s in view["steps"] if not s["block"]} <= {"pending"}
     assert "events" in view["outputs"]["where_used"]
     # match_hard_specs: one result per event; 1,500 parsed specs come back summarised
     assert len(view["outputs"]["candidates"]["events"]) == len(view["outputs"]["where_used"]["events"])
     specs = view["outputs"]["specs"]["specs"]
     assert specs["__summary__"] is True and specs["count"] > 200 and "style" in specs["counts"]
+    # The switch plans: one digest row per planned event x line, and that line's records in full
+    lines = view["digest"]["lines"]
+    assert lines and all(row["scenarios"] > 0 for row in lines)
+    first = lines[0]
+    detail = client.get(f"/api/runs/{job_id}/lines/{first['event_id']}/{first['line_id']}").json()
+    assert detail["plan"]["switch_batch_no"] == first["switch_batch_no"]
+    assert len(detail["switches"]) == first["scenarios"] == len(detail["finals"])
+    assert len(view["outputs"]["notices"]["notices"]) == len(lines)
     assert view["run_id"] in {r["run_id"] for r in client.get("/api/runs").json()["records"]}
     assert client.get(f"/api/records/{view['run_id']}").json()["status"] == "ok"

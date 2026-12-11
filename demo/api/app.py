@@ -236,6 +236,10 @@ class Job:
         self.run_id: str | None = None
         self.record: dict[str, Any] | None = None
         self.outputs: dict[str, Any] = {}
+        # Unclipped outputs (server side only: per-line switch records are read from here)
+        self.full: dict[str, Any] = {}
+        self.digest: dict[str, Any] | None = None
+        self.blocks = {s.block: s.id for s in steps if getattr(s, "block", None)}
         # Live progress, from the runner's one summary line per step
         self.steps: list[dict[str, Any]] = [
             {"step_id": s.id, "block": s.block, "status": "queued", "seconds": None}
@@ -272,7 +276,62 @@ class Job:
             out["log"] = self.log
             out["record"] = self.record
             out["outputs"] = self.outputs
+            out["digest"] = self.digest
         return out
+
+    def of(self, block: str) -> dict[str, Any]:
+        """A step's full output, found by its block (step ids are the use case's to rename)."""
+        return self.full.get(self.blocks.get(block, ""), {}) or {}
+
+
+def _switch_digest(job: Job) -> dict[str, Any] | None:
+    """One row per event x affected line: the plan made before day 1 and what re-planning did to it across every
+    scenario (from replan_switchover's finals and check_switch_limits's checked records). Lets a screen show 13
+    lines instead of 650 records."""
+    plans = job.of("plan_switchover").get("plans")
+    finals = job.of("replan_switchover").get("finals")
+    if plans is None or finals is None:
+        return None
+    by_line: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for f in finals:
+        by_line.setdefault((f["event_id"], f["line_id"]), []).append(f)
+    lines = []
+    for p in plans:
+        rows = by_line.get((p["event_id"], p["line_id"]), [])
+        finals_at = [r["switch_batch_no"] for r in rows if r["switch_batch_no"] is not None]
+        lines.append(
+            {
+                **p,
+                "scenarios": len(rows),
+                "zero_stoppage": sum(1 for r in rows if not r["stopped_batches"]),
+                "stopped_batches": sum(r["stopped_batches"] for r in rows),
+                "stopped_hours": sum(r["stopped_hours"] for r in rows),
+                "moves": sum(r["moves"] for r in rows),
+                "moved_scenarios": sum(1 for r in rows if r["moves"]),
+                "final_min": min(finals_at) if finals_at else None,
+                "final_max": max(finals_at) if finals_at else None,
+            }
+        )
+    return {"lines": lines}
+
+
+@app.get("/api/runs/{job_id}/lines/{event_id}/{line_id}")
+def run_line(job_id: str, event_id: str, line_id: str) -> dict[str, Any]:
+    """One event x line in full: each scenario's final (replan) and its checked switch record with every move."""
+    job = _jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such run on this server")
+    def pick(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        return [r for r in rows or [] if r.get("event_id") == event_id and r.get("line_id") == line_id]
+    switches = job.of("check_switch_limits").get("switches") or job.of("replan_switchover").get("switches")
+    return {
+        "event_id": event_id,
+        "line_id": line_id,
+        "plan": next(iter(pick(job.of("plan_switchover").get("plans"))), None),
+        "finals": pick(job.of("replan_switchover").get("finals")),
+        "switches": pick(switches),
+        "checks": pick(job.of("check_switch_limits").get("checks")),
+    }
 
 
 _jobs: dict[str, Job] = {}
@@ -294,10 +353,9 @@ def _run(job: Job) -> None:
         record = result.record
         job.run_id = record.run_id
         job.record = record.model_dump(mode="json")
-        job.outputs = {
-            step_id: _clip(out.model_dump(mode="json"))
-            for step_id, out in result.outputs.items()
-        }
+        job.full = {step_id: out.model_dump(mode="json") for step_id, out in result.outputs.items()}
+        job.outputs = {step_id: _clip(out) for step_id, out in job.full.items()}
+        job.digest = _switch_digest(job)
         # The record is the truth once the run is over
         by_id = {s.step_id: s for s in record.steps}
         for s in job.steps:
@@ -332,6 +390,8 @@ def start_run(req: RunRequest) -> dict[str, Any]:
         raise HTTPException(400, f"no step with id {', '.join(unknown)} in usecase.yaml")
     if not _lock.acquire(blocking=False):
         raise HTTPException(409, "a run is already going; wait for it to finish")
+    for old in _jobs.values():  # keep full outputs (650-record lists) for the newest run only
+        old.full = {}
     job = Job(req, data_dir, list(uc.steps))
     _jobs[job.id] = job
     threading.Thread(target=_run, args=(job,), daemon=True).start()

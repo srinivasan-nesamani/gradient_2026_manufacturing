@@ -83,13 +83,29 @@ export function useTestRuns(graph: Graph) {
         const base = { id: s.id, title: s.title, kind: defOf(s).kind };
         if (defOf(s).kind === "trigger") return { ...base, status: "done", at: 0, ms: 0 };
         if (defOf(s).kind === "exception") return { ...base, status: "skipped", reason: "Only runs on failure" };
-        if (!ready[s.type]) return { ...base, status: "skipped", reason: "Not in usecase.yaml yet" };
-        const js = job.steps.find((x) => x.block === s.type);
+        // The approval step is usecase.yaml's own (no block); the outbox is the runner's: both follow their step
+        const kind = defOf(s).kind;
+        const js =
+          kind === "approval"
+            ? job.steps.find((x) => !x.block)
+            : s.type === "outbox"
+              ? [...job.steps].reverse().find((x) => x.block?.startsWith("draft_"))
+              : ready[s.type]
+                ? job.steps.find((x) => x.block === s.type)
+                : undefined;
+        if (!js && !ready[s.type] && kind !== "approval" && s.type !== "outbox") return { ...base, status: "skipped", reason: "Not in usecase.yaml yet" };
         if (!js) return { ...base, status: "skipped", reason: "Not in usecase.yaml" };
         const at = clock;
         const ms = js.seconds != null ? Math.round(js.seconds * 1000) : undefined;
         if (ms != null) clock += ms;
-        const note = s.off ? "Off on the canvas; usecase.yaml still runs it" : undefined;
+        const note =
+          kind === "approval" && js.status === "pending"
+            ? "Recorded pending: a dry run never asks, and the steps after it still run"
+            : s.type === "outbox" && js.status === "ok"
+              ? "Dry run: the drafts are planned, nothing is written to outbox/"
+              : s.off
+                ? "Off on the canvas; usecase.yaml still runs it"
+                : undefined;
         switch (js.status) {
           case "queued":
             return { ...base, status: "queued" };

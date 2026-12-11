@@ -16,10 +16,11 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { listStats, runUsecase, useBackend, type EventMatch, type WhereUsedEvent } from "@/lib/api";
+import { listStats, runUsecase, useBackend, type ChosenEvent, type EventMatch, type WhereUsedEvent } from "@/lib/api";
 import { AlertIcon, NetworkIcon, PlayIcon, RulerIcon } from "@/lib/icons";
 import { Insight, SectionLabel, TileIcon } from "./Dashboard";
 import { Icon } from "./Icon";
+import { LiveSwitchPlans } from "./LiveSwitchPlans";
 
 const num = (v: unknown) => (typeof v === "number" ? new Intl.NumberFormat("en").format(v) : "–");
 const money = (v: string) => `$${Number(v).toFixed(2)}`;
@@ -51,6 +52,18 @@ export function LiveWhereUsed() {
   const screen = of("screen_untrusted_text") as { checked?: number; flagged?: number; segments_removed?: number; flagged_part_ids?: string[] } | undefined;
   const specs = of("read_spec_text") as { specs?: unknown } | undefined;
   const match = of("match_hard_specs") as { events?: EventMatch[] } | undefined;
+  const choose = of("choose_substitute") as { events?: ChosenEvent[]; needs_person?: number } | undefined;
+  const check = of("check_switch_limits") as { events?: ChosenEvent[]; checked?: number; broken?: number; fixed?: number; to_person?: number } | undefined;
+  const prepare = of("prepare_drafts") as { waiting_for_person?: string[]; no_substitute?: string[] } | undefined;
+  const notices = (of("draft_change_notice") as { notices?: string[] } | undefined)?.notices;
+  const orders = (of("draft_purchase_order") as { orders?: string[] } | undefined)?.orders;
+  const lines = job?.digest?.lines ?? [];
+  // The decision per event: after the limit check when it ran (a substitute that didn't pass goes to a person)
+  const decided = check?.events ?? choose?.events ?? [];
+  const decisionOf = (id: string) => decided.find((d) => d.event_id === id);
+  const pairs = lines.reduce((t, l) => t + l.scenarios, 0);
+  const zeroStop = lines.reduce((t, l) => t + l.zero_stoppage, 0);
+  const scrapUsd = lines.reduce((t, l) => t + Number(l.expected_scrap_usd), 0);
 
   const events = where?.events ?? [];
   const matches = match?.events ?? [];
@@ -119,6 +132,32 @@ export function LiveWhereUsed() {
                     />
                   )}
                   {has("match_hard_specs") && matches.length > 0 && <Stat value={`${found.length} of ${matches.length}`} label="events with a substitute" detail={`match_hard_specs · ${recert} need recert · ${num(unsure)} unsure`} />}
+                  {has("choose_substitute") && decided.length > 0 && (
+                    <Stat
+                      value={`${decided.filter((d) => d.substitute).length} of ${decided.length}`}
+                      label="substitutes confirmed"
+                      detail={`choose_substitute · ${num(choose?.needs_person ?? 0)} to a person · ${decided.filter((d) => d.decided_by === "agent").length ? `${decided.filter((d) => d.decided_by === "agent").length} by the agent` : "decided by code"}`}
+                    />
+                  )}
+                  {has("plan_switchover") && lines.length > 0 && <Stat value={num(lines.length)} label="line switch plans" detail={`plan_switchover · expected scrap $${num(Math.round(scrapUsd))} on scenario 0`} />}
+                  {has("replan_switchover") && pairs > 0 && (
+                    <Stat
+                      value={`${((zeroStop / pairs) * 100).toFixed(1)}%`}
+                      label="scenario × line pairs with zero stoppage"
+                      detail={`replan_switchover · ${num(lines.reduce((t, l) => t + l.moves, 0))} moves in ${num(pairs)} pairs · pass test ≥ 90%`}
+                      tone={zeroStop / pairs < 0.9 ? "warn" : undefined}
+                    />
+                  )}
+                  {has("check_switch_limits") && check?.checked != null && (
+                    <Stat value={num(check.broken ?? 0)} label={`limit breaks in ${num(check.checked)} records`} detail={`check_switch_limits · ${num(check.fixed ?? 0)} fixed · ${num(check.to_person ?? 0)} to a person`} tone={check.broken ? "warn" : undefined} />
+                  )}
+                  {(notices || orders) && (
+                    <Stat
+                      value={`${num(notices?.length ?? 0)} + ${num(orders?.length ?? 0)}`}
+                      label="change notices + purchase orders planned"
+                      detail={`prepare_drafts · ${prepare?.waiting_for_person?.length ? `${prepare.waiting_for_person.join(", ")} waiting for a person` : "none waiting"} · dry run, nothing written`}
+                    />
+                  )}
                 </ul>
               ) : (
                 <p className="muted small">No real run yet. Run it here, or use Test run on the Design canvas.</p>
@@ -141,6 +180,7 @@ export function LiveWhereUsed() {
                       <th scope="col" className="num">Qualify</th>
                       <th scope="col">Near-misses</th>
                       <th scope="col" className="num">Unsure</th>
+                      {decided.length > 0 && <th scope="col">Decision</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -175,6 +215,20 @@ export function LiveWhereUsed() {
                             </span>
                           </td>
                           <td className="num mono small" title={m.unsure.join(", ")}>{m.unsure.length}</td>
+                          {decided.length > 0 && (
+                            <td className="small" title={decisionOf(m.event_id)?.reasons.join(" · ")}>
+                              {(() => {
+                                const d = decisionOf(m.event_id);
+                                if (!d) return <span className="muted">–</span>;
+                                if (d.status === "needs_person") return <Badge tone="warning">a person decides</Badge>;
+                                return (
+                                  <>
+                                    <span className="mono">{d.substitute ?? "none"}</span> <span className="muted">{`by ${d.decided_by}`}</span>
+                                  </>
+                                );
+                              })()}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
@@ -182,7 +236,7 @@ export function LiveWhereUsed() {
                 </table>
                 {unsure > 0 && (
                   <Insight>
-                    {`${num(unsure)} candidates are "unsure": their spec text is free-form, and with method "rules" (or no model configured) read_spec_text leaves them unread. They can hide a cheaper substitute or a near-miss – the cases the choose_substitute agent is for.`}
+                    {`${num(unsure)} candidates are "unsure": their spec text is free-form, and with method "rules" (or no model configured) read_spec_text leaves them unread. They can hide a cheaper substitute or a near-miss. choose_substitute's agent reviews them when use_agent is on and a model is set in .env; otherwise code keeps the top choice, and events it can't settle go to a person.`}
                   </Insight>
                 )}
               </CardContent>
@@ -241,10 +295,11 @@ export function LiveWhereUsed() {
                     ))}
                   </tbody>
                 </table>
-                <Insight>Switch plans, moves and outbox drafts aren't produced yet: plan_switchover, replan_switchover and the draft blocks aren't in usecase.yaml. Until they are, the sections below show sample data.</Insight>
               </CardContent>
             </Card>
           )}
+
+          {job && lines.length > 0 && <LiveSwitchPlans job={job} decisionOf={decisionOf} waiting={prepare?.waiting_for_person ?? []} />}
         </>
       )}
     </section>
