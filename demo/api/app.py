@@ -210,6 +210,20 @@ class RunRequest(BaseModel):
     data_dir: str | None = None
     #: {step_id: {setting: value}}, applied on top of usecase.yaml
     overrides: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    #: True: nothing is written and approvals are recorded pending. False (a normal run):
+    #: the run stops at each approval until a person answers in the Studio, and the
+    #: approved drafts are written to outbox/ (never sent anywhere).
+    dry_run: bool = True
+
+
+class ApprovalAnswer(BaseModel):
+    approved: bool
+    #: who answered (shown in the run and its log)
+    by: str = Field(default="", max_length=120)
+    note: str = Field(default="", max_length=500)
+
+
+APPROVAL_TIMEOUT_S = 60 * 60  # a normal run waits this long for an answer, then counts it as denied
 
 
 def _summarise(items: list[Any]) -> dict[str, Any]:
@@ -246,7 +260,13 @@ class Job:
         self.req = req
         self.data_dir = data_dir
         self.started_at = datetime.now(UTC)
-        self.status = "running"  # running | ok | stopped | failed
+        self.status = "running"  # running | waiting | ok | stopped | failed
+        self.dry_run = req.dry_run
+        # A normal run's approvals: the one waiting for an answer, and every answer so far
+        self.pending: dict[str, Any] | None = None
+        self.approvals: list[dict[str, Any]] = []
+        self._answer: ApprovalAnswer | None = None
+        self._answered = threading.Event()
         self.error: str | None = None
         self.log: list[str] = []
         self.ms: int | None = None
@@ -277,6 +297,54 @@ class Job:
             if index + 1 < len(self.steps):
                 self.steps[index + 1]["status"] = "running"
 
+    def ask(self, prompt: str) -> str:
+        """The runner's question at an approval (a normal run only): wait for the Studio's answer."""
+        question = prompt.strip().removeprefix("APPROVAL:").removesuffix("[y/N]").strip()
+        step = next((s for s in self.steps if s["status"] == "running"), None)
+        # What to decide on: the lines the step before printed (choose_substitute prints the
+        # substitutes table to approve), i.e. the log between the last two step summaries
+        marks = [i for i, line in enumerate(self.log) if _SUMMARY.match(line.strip())]
+        context = self.log[marks[-2] + 1 if len(marks) > 1 else 0 : marks[-1]] if marks else []
+        context = [line.removeprefix("    ") for line in context if line.strip()][-60:]
+        self._answer = None
+        self._answered.clear()
+        self.pending = {
+            "id": uuid.uuid4().hex[:8],
+            "question": question,
+            "step_id": step["step_id"] if step else None,
+            "block": step["block"] if step else None,
+            "asked_at": datetime.now(UTC).isoformat(),
+            "context": context,
+        }
+        if step:
+            step["status"] = "waiting"
+        self.status = "waiting"
+        self.log.append(f"    waiting for approval: {question}")
+        got = self._answered.wait(APPROVAL_TIMEOUT_S)
+        answer = self._answer if got and self._answer else ApprovalAnswer(approved=False, note="no answer in time")
+        self.approvals.append(
+            {
+                **self.pending,
+                "approved": answer.approved,
+                "by": answer.by,
+                "note": answer.note,
+                "answered_at": datetime.now(UTC).isoformat(),
+            }
+        )
+        who = f" by {answer.by}" if answer.by else ""
+        self.log.append(f"    {'approved' if answer.approved else 'denied'} in the Studio{who}{f': {answer.note}' if answer.note else ''}")
+        if step:
+            step["status"] = "running"
+        self.pending = None
+        self.status = "running"
+        return "y" if answer.approved else "n"
+
+    def answer(self, approval_id: str, answer: ApprovalAnswer) -> None:
+        if self.pending is None or self.pending["id"] != approval_id:
+            raise HTTPException(409, "this run isn't waiting for that approval")
+        self._answer = answer
+        self._answered.set()
+
     def view(self, full: bool = True) -> dict[str, Any]:
         out: dict[str, Any] = {
             "job_id": self.id,
@@ -286,8 +354,10 @@ class Job:
             "started_at": self.started_at.isoformat(),
             "ms": self.ms,
             "data_dir": str(self.data_dir.relative_to(ROOT)),
-            "dry_run": True,
+            "dry_run": self.dry_run,
             "steps": self.steps,
+            "pending_approval": self.pending,
+            "approvals": self.approvals,
         }
         if full:
             out["log"] = self.log
@@ -361,8 +431,11 @@ def _run(job: Job) -> None:
         result = run_usecase(
             USECASE_PATH,
             data_dir=job.data_dir,
-            dry_run=True,
-            unattended=True,
+            # A dry run never asks; a normal run asks the Studio (job.ask) at every approval
+            dry_run=job.dry_run,
+            unattended=job.dry_run,
+            approve="ask",
+            ask=None if job.dry_run else job.ask,
             overrides=job.req.overrides,
             log=job.on_log,
             runs_dir=RUNS_DIR,
@@ -413,6 +486,26 @@ def start_run(req: RunRequest) -> dict[str, Any]:
     _jobs[job.id] = job
     threading.Thread(target=_run, args=(job,), daemon=True).start()
     return {"job_id": job.id}
+
+
+@app.get("/api/runs/active")
+def active_run() -> dict[str, Any]:
+    """The run that is going now, if any, with the approval it is waiting at (a normal run).
+    Cheap enough to poll: the Studio shows a waiting approval on every page, after a reload too."""
+    going = [j for j in _jobs.values() if j.status in ("running", "waiting")]
+    job = max(going, key=lambda j: j.started_at) if going else None
+    return {"job": job.view(full=False) if job else None}
+
+
+@app.post("/api/runs/{job_id}/approvals/{approval_id}")
+def answer_approval(job_id: str, approval_id: str, answer: ApprovalAnswer) -> dict[str, Any]:
+    """A person's answer to the approval a normal run is waiting at: the run goes on (approved)
+    or stops there (denied)."""
+    job = _jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such run")
+    job.answer(approval_id, answer)
+    return {"ok": True}
 
 
 @app.get("/api/runs/{job_id}")

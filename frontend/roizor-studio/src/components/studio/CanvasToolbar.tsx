@@ -1,6 +1,6 @@
 /*
  * The toolbar floating at the bottom of the canvas: add a block, select or pan, undo and redo, fit and zoom,
- * the minimap, then Validate and Test run (which opens the run panel under the canvas). The keyboard shortcuts have
+ * the minimap, then Validate and Run (which opens the run panel under the canvas). The keyboard shortcuts have
  * their own button in the canvas's bottom-left corner (ShortcutsButton).
  */
 import {
@@ -26,6 +26,7 @@ import { Separator } from "@/components/ui/separator";
 import { ToggleGroup } from "@/components/ui/toggle-group";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Icon } from "./Icon";
+import { setRunMode, useBackend, type RunMode } from "@/lib/api";
 import { BlockPicker } from "./LibraryPanel";
 
 export type Tool = "select" | "pan";
@@ -77,6 +78,20 @@ export type CanvasToolbarProps = {
 };
 
 export function CanvasToolbar(p: CanvasToolbarProps) {
+  const b = useBackend();
+  // With the Studio API up, Run is real: usecase.yaml on the real data with the model from .env, as a dry run
+  // (nothing written, approvals recorded pending) or a normal run (stops at each approval for a person)
+  const up = b.state === "up";
+  const waiting = !!b.activeJob?.pending_approval;
+  const runTip = !up
+    ? "Run: walk the steps with sample data (the Studio API is offline)"
+    : b.activeJob && !p.running
+      ? waiting
+        ? "A normal run is waiting for an approval: answer it in the Approval needed card. Run shows that run here."
+        : "A run is already going: Run shows it here"
+    : b.runMode === "dry"
+      ? "Dry run of usecase.yaml on the real data: approvals are recorded pending and nothing is written"
+      : "Normal run of usecase.yaml: it stops at each approval until you answer in the run panel; approved drafts are written to outbox/ (nothing is sent)";
   return (
     <div className="flow-toolbar" role="toolbar" aria-label="Canvas">
       <AddButton variant="ghost" label={p.addLabel} open={p.adding} onOpen={() => p.onAdding(true)} onClose={() => p.onAdding(false)} onPick={p.onAdd} />
@@ -112,10 +127,24 @@ export function CanvasToolbar(p: CanvasToolbarProps) {
           </Button>
         </Tooltip>
       )}
+      {p.onRun && up && (
+        <ToggleGroup<RunMode>
+          type="single"
+          aria-label="Run mode"
+          size="sm"
+          disabled={p.running || !!b.activeJob}
+          value={b.runMode}
+          onChange={(m) => m && setRunMode(m)}
+          items={[
+            { value: "dry", label: "Dry run", ariaLabel: "Dry run: nothing is written, approvals are recorded pending" },
+            { value: "normal", label: "Normal run", ariaLabel: "Normal run: stops at each approval for you; approved drafts go to outbox/" },
+          ]}
+        />
+      )}
       {p.onRun && (
-        <Tooltip content="Test run: run the steps with sample data" side="top" delay={300}>
+        <Tooltip content={runTip} side="top" delay={300}>
           <Button variant="primary" size="sm" className="flow-toolbar__labelled" icon={<Icon icon={PlayIcon} />} loading={p.running} onClick={p.onRun}>
-            {p.running ? "Running" : "Test run"}
+            {p.running ? "Running" : "Run"}
           </Button>
         </Tooltip>
       )}

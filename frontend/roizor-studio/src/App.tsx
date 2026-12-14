@@ -5,6 +5,7 @@ import LoginPage from "@/pages/Login";
 import OnboardingPage from "@/pages/Onboarding";
 import StudioPage from "@/pages/Studio";
 import { useUseCase } from "@/lib/spec";
+import { ApprovalDock } from "@/components/studio/ApprovalDock";
 
 /** The reference page loads only when it's opened */
 const ComponentsPage = lazy(() => import("@/pages/Components"));
@@ -35,5 +36,11 @@ export default function App() {
     );
   if (!session) return <LoginPage />;
   if (path === "/login" || to) return null;
-  return path === "/new" ? <OnboardingPage /> : <StudioPage />;
+  return (
+    <>
+      {path === "/new" ? <OnboardingPage /> : <StudioPage />}
+      {/* A normal run waiting at an approval: on every page, after a reload too */}
+      <ApprovalDock />
+    </>
+  );
 }

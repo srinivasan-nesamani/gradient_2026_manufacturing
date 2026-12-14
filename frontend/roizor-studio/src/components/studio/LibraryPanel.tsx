@@ -237,7 +237,7 @@ export function BlockDetails({ type, onAdd, addLabel, onClose }: { type: string;
         <Fact label="Passes on">
           <Chips items={info.output} />
         </Fact>
-        <Fact label="In a test run">{info.runTime}</Fact>
+        <Fact label="In a run">{info.runTime}</Fact>
       </dl>
     </DetailsPanel>
   );

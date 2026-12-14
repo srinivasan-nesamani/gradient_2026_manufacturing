@@ -49,15 +49,22 @@ export type ApiUseCase = {
 
 export type ApiModel = { configured: boolean; label?: string; budget_usd?: number; error: string | null };
 
-export type ApiStepStatus = "queued" | "running" | "ok" | "failed" | "denied" | "pending" | "skipped";
+export type ApiStepStatus = "queued" | "running" | "waiting" | "ok" | "failed" | "denied" | "pending" | "skipped";
+
+/** An approval a normal run is waiting at (usecase.yaml's approval step, or a block that writes) */
+export type ApiApproval = { id: string; question: string; step_id: string | null; block: string | null; asked_at: string; context?: string[] };
+export type ApiApprovalAnswered = ApiApproval & { approved: boolean; by: string; note: string; answered_at: string };
 export type ApiJobStep = { step_id: string; block: string | null; status: ApiStepStatus; seconds: number | null; error?: string | null };
 
 export type ApiJob = {
   job_id: string;
   run_id: string | null;
-  status: "running" | "ok" | "stopped" | "failed";
+  /** waiting: a normal run stopped at an approval until someone answers */
+  status: "running" | "waiting" | "ok" | "stopped" | "failed";
   error: string | null;
   started_at: string;
+  pending_approval?: ApiApproval | null;
+  approvals?: ApiApprovalAnswered[];
   ms: number | null;
   data_dir: string;
   dry_run: boolean;
@@ -163,9 +170,14 @@ export const api = {
   health: () => call<{ ok: boolean; usecase: string; statement: number; ready_blocks: string[] }>("/health"),
   usecase: () => call<ApiUseCase>("/usecase"),
   blocks: () => call<ApiBlock[]>("/blocks"),
-  startRun: (body: { data_dir?: string; overrides?: Record<string, Record<string, unknown>> }) => call<{ job_id: string }>("/runs", { method: "POST", body: JSON.stringify(body) }),
+  startRun: (body: { data_dir?: string; overrides?: Record<string, Record<string, unknown>>; dry_run?: boolean }) => call<{ job_id: string }>("/runs", { method: "POST", body: JSON.stringify(body) }),
+  /** Answer the approval a normal run is waiting at: approved, it goes on; denied, it stops there */
+  answerApproval: (jobId: string, approvalId: string, body: { approved: boolean; by?: string; note?: string }) =>
+    call<{ ok: boolean }>(`/runs/${jobId}/approvals/${approvalId}`, { method: "POST", body: JSON.stringify(body) }),
   run: (jobId: string) => call<ApiJob>(`/runs/${jobId}`),
   runs: () => call<{ jobs: ApiJob[]; records: ApiRecordSummary[] }>("/runs"),
+  /** The run going now (running, or a normal run waiting at an approval), or null */
+  activeRun: () => call<{ job: ApiJob | null }>("/runs/active"),
   dataModel: () => call<ApiDataModel>("/data-model"),
   line: (jobId: string, eventId: string, lineId: string) => call<LineDetail>(`/runs/${jobId}/lines/${eventId}/${lineId}`),
 };
@@ -184,9 +196,24 @@ export type Backend = {
   blocks: Record<string, ApiBlock>;
   /** The last real run's outputs, by step id (from a test run) */
   lastJob?: ApiJob;
+  /** What Run does: a dry run (nothing written, approvals recorded pending) or a normal run
+   *  (stops at each approval until someone answers here; approved drafts go to outbox/) */
+  runMode: RunMode;
+  /** The run going now on the API, from any page or tab (a normal run may be waiting at an approval) */
+  activeJob?: ApiJob | null;
 };
 
-let backend: Backend = { state: "checking", blocks: {} };
+export type RunMode = "dry" | "normal";
+const RUN_MODE_KEY = "roizor.runMode";
+const savedRunMode = (): RunMode => {
+  try {
+    return localStorage.getItem(RUN_MODE_KEY) === "normal" ? "normal" : "dry";
+  } catch {
+    return "dry";
+  }
+};
+
+let backend: Backend = { state: "checking", blocks: {}, runMode: savedRunMode() };
 const listeners = new Set<() => void>();
 const set = (next: Partial<Backend>) => {
   backend = { ...backend, ...next };
@@ -204,6 +231,14 @@ export const useBackend = () =>
 
 export const backendNow = () => backend;
 export const setLastJob = (job: ApiJob) => set({ lastJob: job });
+export const setRunMode = (runMode: RunMode) => {
+  try {
+    localStorage.setItem(RUN_MODE_KEY, runMode);
+  } catch {
+    /* private mode: the choice lasts until reload */
+  }
+  set({ runMode });
+};
 
 /** A ready block: one usecase.yaml runs, so a test run runs it for real */
 export const isReady = (type: string) => backend.state === "up" && type in backend.blocks;
@@ -266,6 +301,31 @@ function syncTemplate(blocks: ApiBlock[]) {
   }
 }
 
+/** Checks which run is going on the API now. The Studio keeps doing this, so an approval a normal
+ *  run waits at shows on every page, after a reload and in another tab too */
+export async function refreshActiveJob(): Promise<ApiJob | null> {
+  try {
+    const { job } = await api.activeRun();
+    const was = backend.activeJob;
+    if (JSON.stringify(was ?? null) !== JSON.stringify(job)) set({ activeJob: job });
+    return job;
+  } catch {
+    return backend.activeJob ?? null;
+  }
+}
+
+let watching: number | undefined;
+function watchActiveJob() {
+  if (watching !== undefined) return;
+  const tick = () => {
+    void refreshActiveJob().finally(() => {
+      // Quicker while a run is going, so an answer or the next approval shows soon
+      watching = window.setTimeout(tick, backend.activeJob ? 1500 : 4000);
+    });
+  };
+  tick();
+}
+
 /** Asks the API once, at start-up. Never waits more than `timeoutMs`: the Studio opens either way */
 export async function loadBackend(timeoutMs = 1500) {
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), timeoutMs));
@@ -274,9 +334,30 @@ export async function loadBackend(timeoutMs = 1500) {
     applyBlocks(blocks);
     syncTemplate(blocks);
     set({ state: "up", usecase, blocks: Object.fromEntries(blocks.map((b) => [b.name, b])), error: undefined });
+    watchActiveJob();
   } catch (e) {
     set({ state: "down", error: e instanceof Error ? e.message : String(e) });
+    retryBackend();
   }
+}
+
+/** The API was slow or not started yet: keep asking in the background and switch to it once it answers
+ *  (its first answer after a restart can take longer than the start-up wait) */
+let retrying: number | undefined;
+function retryBackend() {
+  if (retrying !== undefined) return;
+  retrying = window.setTimeout(async () => {
+    retrying = undefined;
+    try {
+      const [usecase, blocks] = await Promise.all([api.usecase(), api.blocks()]);
+      applyBlocks(blocks);
+      syncTemplate(blocks);
+      set({ state: "up", usecase, blocks: Object.fromEntries(blocks.map((b) => [b.name, b])), error: undefined });
+      watchActiveJob();
+    } catch {
+      retryBackend();
+    }
+  }, 3000);
 }
 
 /** The settings a test run sends: each ready step's plain settings that differ from usecase.yaml's */
@@ -299,11 +380,14 @@ export function overridesFor(nodes: { type: string; off?: boolean; config: Recor
 
 /** Runs usecase.yaml once (a dry run) and waits for it: what the Switchover page's Run button does */
 export async function runUsecase(overrides: Record<string, Record<string, unknown>> = {}): Promise<ApiJob> {
-  const { job_id } = await api.startRun({ overrides });
+  // One run at a time: one already going (perhaps waiting at an approval) is followed, not refused
+  const active = await refreshActiveJob();
+  const { job_id } = active ? { job_id: active.job_id } : await api.startRun({ overrides });
   for (;;) {
     const job = await api.run(job_id);
-    if (job.status !== "running") {
+    if (job.status !== "running" && job.status !== "waiting") {
       setLastJob(job);
+      void refreshActiveJob();
       return job;
     }
     await new Promise((r) => setTimeout(r, 300));

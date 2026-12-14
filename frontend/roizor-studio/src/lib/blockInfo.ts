@@ -67,7 +67,7 @@ const runTime: Record<StepKind, string> = {
   automated: "0.1–0.4 s",
   ai: "1.3–1.6 s",
   check: "0.2–0.35 s",
-  approval: "0.5–0.7 s in a test run; in a live run, until the approver answers",
+  approval: "0.5–0.7 s in a Studio run; in a live run, until the approver answers",
   exception: "only on failure",
 };
 

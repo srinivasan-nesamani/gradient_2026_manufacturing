@@ -73,7 +73,7 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
     const prev = finished[finished.length - 2];
     const vs = prev?.ms ? ` – ${latest.ms! <= prev.ms ? `${pct(latest.ms!, prev.ms)}% faster` : `${pct(latest.ms!, prev.ms)}% slower`} than the one before` : "";
     const steps = latest.status === "passed" ? "Every step ran." : `${skipped.length} ${skipped.length === 1 ? "step was" : "steps were"} skipped, so set ${skipped.length === 1 ? "it" : "them"} up and run it again.`;
-    return `The latest test run took ${fmtMs(latest.ms!)}${vs}. ${steps}`;
+    return `The latest run took ${fmtMs(latest.ms!)}${vs}. ${steps}`;
   };
 
   return (
@@ -91,7 +91,7 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
           {!(tab === "test" && !runs.length) && (
             <div className="view__actions">
               <Button variant="primary" size="sm" icon={<Icon icon={PlayIcon} />} loading={running} onClick={onStart}>
-                {running ? "Running" : "Start test run"}
+                {running ? "Running" : "Run"}
               </Button>
             </div>
           )}
@@ -105,7 +105,7 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
           items={[
             {
               id: "test",
-              label: "Test runs",
+              label: "Studio runs",
               icon: FlaskIcon,
               value: String(runs.length),
               spark: finished.map((r) => r.ms ?? 0),
@@ -146,11 +146,11 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
         <Card className="report__trend" id={panelId} role="tabpanel" aria-labelledby={tabIdOf(panelId, tab)}>
           {tab === "test" && (
             <>
-              <CardHeader icon={<TileIcon icon={FlaskIcon} active />} title="Test runs" description="Started from Design or here. With the Studio API up, each runs usecase.yaml for real (a dry run); otherwise it walks the flow on the sample payload." titleAs="h2" />
+              <CardHeader icon={<TileIcon icon={FlaskIcon} active />} title="Studio runs" description="Started with Run, on Design or here. With the Studio API up, each runs usecase.yaml for real (a dry run); otherwise it walks the flow on the sample payload." titleAs="h2" />
               <CardContent className="report__trend-body">
                 {finished.length > 0 && (
                   <>
-                    {finished.length > 1 && <TrendChart name="Run time" series={finished.map((r) => r.ms ?? 0)} labels={finished.map((r) => `#${r.n}`)} fmt={fmtMs} type="bars" ariaLabel={`How long each of the ${finished.length} test runs took`} />}
+                    {finished.length > 1 && <TrendChart name="Run time" series={finished.map((r) => r.ms ?? 0)} labels={finished.map((r) => `#${r.n}`)} fmt={fmtMs} type="bars" ariaLabel={`How long each of the ${finished.length} runs took`} />}
                     <Insight>{testInsight()}</Insight>
                   </>
                 )}
@@ -164,10 +164,10 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
                   <EmptyState
                     bare
                     icon={PlayIcon}
-                    title="No test runs yet: one walks every step on sample data and times each."
+                    title="No runs yet: Run walks every step and times each."
                     action={
                       <Button variant="primary" size="sm" icon={<Icon icon={PlayIcon} />} loading={running} onClick={onStart}>
-                        {running ? "Running" : "Start test run"}
+                        {running ? "Running" : "Run"}
                       </Button>
                     }
                   />
@@ -253,7 +253,7 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
 
         {latest && (
           <section aria-labelledby="runs-time">
-            <SectionLabel id="runs-time" aside={`The latest test run (#${latest.n}), step by step.`}>
+            <SectionLabel id="runs-time" aside={`The latest run (#${latest.n}), step by step.`}>
               Where the time goes
             </SectionLabel>
             {timed.length > 0 ? (

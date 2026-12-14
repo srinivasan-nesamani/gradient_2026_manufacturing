@@ -268,7 +268,7 @@ export const capabilities = [
   "What does the AI step do?",
   "Add an approval after Explains",
   "Run every weekday",
-  "Start a test run",
+  "Start a run",
 ];
 
 /** Questions to offer next, from where the flow stands */
@@ -281,10 +281,10 @@ export function suggestionsFor(ctx: AssistantContext): string[] {
   }
   const waiting = waitingOf(ctx);
   if (waiting.length) out.push("Which steps need input?", "Fix what's missing");
-  else out.push("Start a test run");
+  else out.push("Start a run");
   out.push("Explain this flow", ctx.live ? "What's live?" : "Is it ready to go live?");
   // Off the canvas, what the page is about comes first: Runs is about running it, Manage about going live
-  const first = ctx.page === "runs" ? ["Start a test run"] : ctx.page === "manage" ? [ctx.live ? "What's live?" : "Is it ready to go live?"] : ctx.page === "report" ? ["Explain this flow"] : [];
+  const first = ctx.page === "runs" ? ["Start a run"] : ctx.page === "manage" ? [ctx.live ? "What's live?" : "Is it ready to go live?"] : ctx.page === "report" ? ["Explain this flow"] : [];
   // And on every page, what the page itself is for
   return [...[...new Set([...first, ...out])].slice(0, 4), "What's on this page?"];
 }
@@ -326,7 +326,7 @@ export function answer(question: string, ctx: AssistantContext): Reply {
         "Explain the flow or any step, and what it hands on",
         "Find what's missing and propose fixes you can apply",
         "Add, remove, connect or switch off steps, and change settings",
-        "Check whether it's ready to go live, and run Validate or a test run",
+        "Check whether it's ready to go live, and run Validate or Run",
         "Tell you about the data, the KPIs and what the AI is allowed to do",
       ],
       followUps: capabilities.slice(0, 5),
@@ -444,11 +444,11 @@ export function answer(question: string, ctx: AssistantContext): Reply {
   }
 
   /* Run Validate or a test run */
-  if (/\b(simulat|dry run|test run|try it|test it|run it once|run a test)/.test(q))
+  if (/\b(simulat|dry run|test run|start a run|run it now|try it|test it|run it once|run a test)/.test(q))
     return reply({
       intent: "simulate",
       text: `A test run walks the trigger and the ${plural(order.filter(isStep).length, "step")} in order with the sample payload and times each one; the run panel under the canvas shows it. ${waitingOf(ctx).length ? `${needInputText(waitingOf(ctx))}, so ${waitingOf(ctx).length === 1 ? "it" : "they"} will be skipped.` : "Every step is ready, so none will be skipped."}`,
-      actions: [{ type: "simulate", label: "Start a test run" }],
+      actions: [{ type: "simulate", label: "Start a run" }],
       checks: [flowCheck],
     });
   if (/\bvalidat|run (the )?checks|check (the |this )?(flow|use case|everything)\b/.test(q))
@@ -738,12 +738,12 @@ function pageTour(page: Page, ctx: AssistantContext, flowCheck: Inspection): Rep
       intent: "page",
       text: `This is Runs: every run of ${title}, in three tabs.`,
       points: [
-        "Test runs: each walks every step on sample data and times it. Start test run is at the top right, and Test run on the canvas adds one here too.",
+        "Test runs: each walks every step on sample data and times it. Run is at the top right, and Run on the canvas adds one here too.",
         `Sandbox runs: replays on real data, with nothing sent${ctx.writes ? " or written" : ""}.`,
         ctx.live ? "Live runs: the runs on its schedule." : "Live runs: empty until the use case goes live.",
       ],
       checks: [flowCheck],
-      followUps: ["Start a test run", ctx.live ? "What's live?" : "Is it ready to go live?", ...elsewhere],
+      followUps: ["Start a run", ctx.live ? "What's live?" : "Is it ready to go live?", ...elsewhere],
     });
   if (page === "manage")
     return reply({
@@ -763,13 +763,13 @@ function pageTour(page: Page, ctx: AssistantContext, flowCheck: Inspection): Rep
     text: `This is Design: the canvas where ${title} is built, as a flow of ${plural(steps.length, "step")}.`,
     points: [
       "Left panel: Blocks to add to the canvas, Data for the subject area's tables, and Outline for the run order and the spec.",
-      "Canvas: drag a block onto it, and drag from the dot on a step's right edge to connect it to the next. Validate and Test run are on the toolbar, and Templates starts from a ready-made flow.",
+      "Canvas: drag a block onto it, and drag from the dot on a step's right edge to connect it to the next. Validate and Run are on the toolbar, and Templates starts from a ready-made flow.",
       ctx.selected ? `Right panel: the settings, connections and output of ${quote(ctx.selected)}, which is selected.` : "Right panel: click a step to see its settings, connections and output.",
       waiting.length ? `${plural(waiting.length, "step")} still ${waiting.length === 1 ? "needs" : "need"} input: ${list(waiting.map(quote))}.` : "Every step that's on has what it needs.",
     ],
     steps: waiting.map((n) => n.id),
     checks: [flowCheck],
-    followUps: [...(waiting.length ? ["Fix what's missing"] : ["Start a test run"]), "Explain this flow", ...elsewhere],
+    followUps: [...(waiting.length ? ["Fix what's missing"] : ["Start a run"]), "Explain this flow", ...elsewhere],
   });
 }
 

@@ -718,7 +718,7 @@ export function Canvas({ flow, run = {}, runMs = {}, checks = null, simulated, o
           {/* One readiness chip: the first thing still open. The rest of the state is in its tooltip, and in full under Manage */}
           {(() => {
             const steps = checks == null ? "Not validated" : checks.text;
-            const title = [kindChanges ? "Writes after approval" : "Read-only", specNeeded > 0 ? `Spec: ${specNeeded} needed` : "Spec complete", steps, simulating ? "Testing…" : simulated ? "Tested" : "Not tested"].join(" · ");
+            const title = [kindChanges ? "Writes after approval" : "Read-only", specNeeded > 0 ? `Spec: ${specNeeded} needed` : "Spec complete", steps, simulating ? "Running…" : simulated ? "Ran" : "Not run yet"].join(" · ");
             return specNeeded > 0 ? (
               <Badge tone="warning" title={`${title}. Fill the spec in the Outline.`}>{`Spec: ${specNeeded} needed`}</Badge>
             ) : checks && checks.waiting > 0 ? (
@@ -726,7 +726,7 @@ export function Canvas({ flow, run = {}, runMs = {}, checks = null, simulated, o
             ) : checks == null && !simulating && !simulated ? (
               <Badge title={title}>Not validated</Badge>
             ) : simulating ? (
-              <Badge tone="info" dot title={title}>Testing…</Badge>
+              <Badge tone="info" dot title={title}>Running…</Badge>
             ) : simulated ? (
               <Badge tone="success" dot title={title}>Tested</Badge>
             ) : (

@@ -45,6 +45,7 @@ function samplePayload(graph: Graph, title: string, kpis: string[]) {
 
 function StepIcon({ s }: { s: StepRun }) {
   if (s.status === "running") return <Spinner size={14} label="Running" />;
+  if (s.status === "waiting") return <Icon icon={ClockIcon} className="runs__wait" />;
   if (s.status === "done") return <Icon icon={CircleCheckIcon} className="runs__ok" />;
   if (s.status === "skipped") return <Icon icon={SkipIcon} className="runs__skip" />;
   if (s.status === "failed") return <Icon icon={AlertIcon} className="runs__err" />;
@@ -58,9 +59,17 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
     <li className="runs__run">
       <button type="button" className="runs__head" aria-expanded={open} onClick={onToggle}>
         <Icon icon={open ? ChevronDownIcon : ChevronRightIcon} />
-        {run.status === "running" ? <Spinner size={14} label="Running" /> : <Icon icon={run.status === "passed" ? CircleCheckIcon : run.status === "failed" ? AlertIcon : SkipIcon} className={run.status === "passed" ? "runs__ok" : run.status === "failed" ? "runs__err" : "runs__skip"} />}
-        <span className="runs__name">{`Test run #${run.n}`}</span>
-        {run.backend && <Badge tone="purple" title={`Ran usecase.yaml through the Studio API (dry run) on ${run.backend.dataDir}${run.backend.runId ? ` · run record ${run.backend.runId}` : ""}`}>usecase.yaml</Badge>}
+        {run.status === "running" ? (
+          run.backend?.pending ? <Icon icon={ClockIcon} className="runs__wait" /> : <Spinner size={14} label="Running" />
+        ) : (
+          <Icon icon={run.status === "passed" ? CircleCheckIcon : run.status === "failed" ? AlertIcon : SkipIcon} className={run.status === "passed" ? "runs__ok" : run.status === "failed" ? "runs__err" : "runs__skip"} />
+        )}
+        <span className="runs__name">{`Run #${run.n}`}</span>
+        {run.backend && (
+          <Badge tone="purple" title={`Ran usecase.yaml through the Studio API on ${run.backend.dataDir}${run.backend.runId ? ` · run record ${run.backend.runId}` : ""}`}>
+            {run.backend.dryRun ? "Dry run" : "Normal run"}
+          </Badge>
+        )}
         {run.backend?.model && (
           <Badge
             tone={run.backend.model.label === "offline" ? "warning" : "success"}
@@ -71,8 +80,12 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
         )}
         <span className="muted small mono">{clock(run.startedAt)}</span>
         <span className="runs__grow" />
-        {run.status === "running" ? (
+        {run.status === "running" && run.backend?.pending ? (
+          <Badge tone="warning" dot>Waiting for approval</Badge>
+        ) : run.status === "running" ? (
           <Badge tone="info" dot>{`Running · ${done}/${total}`}</Badge>
+        ) : run.status === "stopped" ? (
+          <Badge tone="warning" dot>Stopped: denied</Badge>
         ) : run.status === "passed" ? (
           <Badge tone="success" dot>Passed</Badge>
         ) : run.status === "failed" ? (
@@ -95,7 +108,7 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
               <span className="runs__grow" />
               <span className="muted small mono">{`${i + 1}/${total}`}</span>
               <span className="small mono runs__ms">
-                {s.status === "running" ? <span className="muted">Running…</span> : s.status === "done" ? fmtMs(s.ms ?? 0) : s.status === "skipped" ? <span className="muted">Skipped</span> : s.status === "failed" ? <span className="runs__err">Failed</span> : <span className="muted">Queued</span>}
+                {s.status === "running" ? <span className="muted">Running…</span> : s.status === "waiting" ? <span className="runs__wait">Waiting</span> : s.status === "done" ? fmtMs(s.ms ?? 0) : s.status === "skipped" ? <span className="muted">Skipped</span> : s.status === "failed" ? <span className="runs__err">Failed</span> : <span className="muted">Queued</span>}
               </span>
             </li>
           ))}
@@ -106,10 +119,10 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
 }
 
 function Timeline({ run }: { run: TestRun | undefined }) {
-  if (!run) return <EmptyState bare icon={ClockIcon} title="No runs yet" text="Start a test run to see how long each step takes." />;
+  if (!run) return <EmptyState bare icon={ClockIcon} title="No runs yet" text="Run it to see how long each step takes." />;
   const end = Math.max(1, ...run.steps.map((s) => (s.at ?? 0) + (s.ms ?? 0)));
   return (
-    <div className="timeline" role="table" aria-label={`Timeline of test run #${run.n}`}>
+    <div className="timeline" role="table" aria-label={`Timeline of run #${run.n}`}>
       {run.steps.map((s) => (
         <div key={s.id} className="timeline__row" role="row" data-status={s.status}>
           <span className="timeline__label" role="cell">
@@ -166,7 +179,7 @@ export function RunPanel({ graph, title, spec, runs, running, onStart, onShowSte
     .filter((e) => e.needs.length);
 
   return (
-    <div className="runpanel" role="region" aria-label="Test runs">
+    <div className="runpanel" role="region" aria-label="Runs">
       <header className="runpanel__head">
         <SegmentedControl<RunTab>
           aria-label="Run panel"
@@ -191,7 +204,7 @@ export function RunPanel({ graph, title, spec, runs, running, onStart, onShowSte
           <div className="runpanel__pad">
             <p className="muted small runpanel__label">Test payload</p>
             <CodeBlock code={samplePayload(graph, title, kpisOf(spec).map((k) => k.id))} language="json" copyable />
-            <p className="muted small">Test runs use this sample data. Nothing is read from or written to your systems.</p>
+            <p className="muted small">Without the Studio API, runs use this sample data. With it, Run is a dry run of usecase.yaml: nothing is written to your systems.</p>
           </div>
         )}
 
@@ -223,7 +236,7 @@ export function RunPanel({ graph, title, spec, runs, running, onStart, onShowSte
               <li key={n.id} className="runpanel__item">
                 <Icon icon={AlertIcon} className="runs__err" />
                 <span className="runpanel__name">{n.title}</span>
-                <span className="muted small">{`${needs.join(" · ")} – ${defOf(n).kind === "trigger" ? "test runs use the sample payload; it can't go live without it" : "test runs skip it"}`}</span>
+                <span className="muted small">{`${needs.join(" · ")} – ${defOf(n).kind === "trigger" ? "runs use the sample payload; it can't go live without it" : "runs skip it"}`}</span>
                 <span className="runs__grow" />
                 <Button variant="secondary" size="sm" onClick={() => onShowStep(n.id)}>
                   Go to
@@ -241,7 +254,7 @@ export function RunPanel({ graph, title, spec, runs, running, onStart, onShowSte
 
         {tab === "runs" &&
           (runs.length === 0 ? (
-            <EmptyState bare icon={PlayIcon} title="No test runs yet" text="A test run walks every step with the sample payload and times each one." />
+            <EmptyState bare icon={PlayIcon} title="No runs yet" text="Run walks every step in order and times each one." />
           ) : (
             <ol className="runs">
               {runs.map((r, i) => (
@@ -254,7 +267,7 @@ export function RunPanel({ graph, title, spec, runs, running, onStart, onShowSte
       <footer className="runpanel__foot">
         <span className="muted small">{running ? "Running…" : runs[0] ? `Last run ${clock(runs[0].startedAt)}${runs[0].ms != null ? ` · ${fmtMs(runs[0].ms)}` : ""}` : "Sample data only"}</span>
         <Button variant="secondary" size="sm" icon={<Icon icon={PlayIcon} />} loading={running} onClick={onStart}>
-          {running ? "Running" : "Start test run"}
+          {running ? "Running" : "Run"}
         </Button>
       </footer>
     </div>
