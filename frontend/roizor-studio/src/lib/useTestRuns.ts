@@ -7,10 +7,10 @@
  * still needs input, or is the failure path is skipped. Every run is kept, newest first, for the run panel.
  */
 import { useEffect, useRef, useState } from "react";
-import { api, backendNow, overridesFor, setLastJob, type ApiJob } from "@/lib/api";
+import { api, backendNow, overridesFor, refreshActiveJob, setLastJob, type ApiApproval, type ApiApprovalAnswered, type ApiJob } from "@/lib/api";
 import { defOf, needsOf, runOrder, type FlowNode, type Graph, type StepKind } from "@/lib/flow";
 
-export type StepRunStatus = "queued" | "running" | "done" | "skipped" | "failed";
+export type StepRunStatus = "queued" | "running" | "waiting" | "done" | "skipped" | "failed";
 
 export type StepRun = {
   id: string;
@@ -28,10 +28,16 @@ export type StepRun = {
 export type TestRun = {
   n: number;
   startedAt: number;
-  status: "running" | "passed" | "skipped" | "failed";
-  /** Set when the run ran usecase.yaml for real through the Studio API (a dry run) */
+  /** stopped: a normal run that someone denied at an approval (it stops there; nothing after it runs) */
+  status: "running" | "passed" | "skipped" | "failed" | "stopped";
+  /** Set when the run ran usecase.yaml for real through the Studio API */
   backend?: {
     jobId: string;
+    /** A dry run writes nothing and never asks; a normal run stops at each approval */
+    dryRun: boolean;
+    /** The approval a normal run is waiting at, until someone answers it */
+    pending?: ApiApproval | null;
+    approvals?: ApiApprovalAnswered[];
     runId: string | null;
     dataDir: string;
     error: string | null;
@@ -81,7 +87,7 @@ export function useTestRuns(graph: Graph) {
   /** A real dry run of usecase.yaml through the Studio API, polled until it ends */
   const startReal = (g: Graph, order: FlowNode[], n: number) => {
     const fail = (error: string) =>
-      update(n, (r) => ({ ...r, status: "failed", ms: 0, backend: { jobId: "", runId: null, dataDir: "", error }, steps: r.steps.map((x) => (x.status === "queued" ? { ...x, status: "skipped", reason: "The run didn't start" } : x)) }));
+      update(n, (r) => ({ ...r, status: "failed", ms: 0, backend: { jobId: "", dryRun: backendNow().runMode === "dry", runId: null, dataDir: "", error }, steps: r.steps.map((x) => (x.status === "queued" ? { ...x, status: "skipped", reason: "The run didn't start" } : x)) }));
     /** Each canvas step's state from the job: ready blocks from the runner, the rest by the rules above */
     const apply = (job: ApiJob) => {
       const ready = backendNow().blocks;
@@ -105,12 +111,19 @@ export function useTestRuns(graph: Graph) {
         const at = clock;
         const ms = js.seconds != null ? Math.round(js.seconds * 1000) : undefined;
         if (ms != null) clock += ms;
+        // A normal run's answer for this step (usecase.yaml's approval step, or a block that writes)
+        const answered = [...(job.approvals ?? [])].reverse().find((a) => a.step_id === js.step_id);
+        const who = answered?.by ? ` by ${answered.by}` : "";
         const note =
           kind === "approval" && js.status === "pending"
             ? "Recorded pending: a dry run never asks, and the steps after it still run"
-            : s.type === "outbox" && js.status === "ok"
-              ? "Dry run: the drafts are planned, nothing is written to outbox/"
-              : s.off
+            : answered && js.status !== "waiting"
+              ? `${answered.approved ? "Approved" : "Denied"}${who}${answered.note ? `: ${answered.note}` : ""}`
+              : s.type === "outbox" && js.status === "ok"
+                ? job.dry_run
+                  ? "Dry run: the drafts are planned, nothing is written to outbox/"
+                  : "Written to outbox/ (drafts: nothing is sent)"
+                : s.off
                 ? "Off on the canvas; usecase.yaml still runs it"
                 : undefined;
         switch (js.status) {
@@ -118,46 +131,63 @@ export function useTestRuns(graph: Graph) {
             return { ...base, status: "queued" };
           case "running":
             return { ...base, status: "running", at };
+          case "waiting":
+            return { ...base, status: "waiting", at, reason: "Waiting for your approval" };
           case "ok":
           case "pending":
             return { ...base, status: "done", at, ms: ms ?? 0, reason: note };
-          case "failed":
           case "denied":
+            return { ...base, status: "failed", at, ms: ms ?? 0, reason: note ?? "Denied: the run stopped here" };
+          case "failed":
             return { ...base, status: "failed", at, ms: ms ?? 0, reason: js.error ?? job.error ?? "Failed" };
           default:
-            return { ...base, status: "skipped", at, ms: 0, reason: "Not reached: an earlier step failed" };
+            return { ...base, status: "skipped", at, ms: 0, reason: job.status === "stopped" ? "Not reached: the run stopped at a denied approval" : "Not reached: an earlier step failed" };
         }
       });
-      const over = job.status !== "running";
+      const over = job.status !== "running" && job.status !== "waiting";
       const skips = steps.some((x) => x.status === "skipped" && x.kind !== "exception");
       update(n, (r) => ({
         ...r,
         steps,
         backend: {
           jobId: job.job_id,
+          dryRun: job.dry_run,
+          pending: job.pending_approval ?? null,
+          approvals: job.approvals ?? [],
           runId: job.run_id,
           dataDir: job.data_dir,
           error: job.error,
           model: job.record?.model ? { label: job.record.model, calls: job.record.total_model_calls ?? 0, costUsd: job.record.total_cost_usd ?? 0 } : undefined,
         },
-        ...(over ? { status: job.status === "ok" ? (skips ? "skipped" : "passed") : "failed", ms: job.ms ?? clock } : {}),
+        ...(over ? { status: job.status === "ok" ? (skips ? "skipped" : "passed") : job.status === "stopped" ? "stopped" : "failed", ms: job.ms ?? clock } : {}),
       }));
       return over;
     };
-    api
-      .startRun({ overrides: overridesFor(g.nodes) })
-      .then(({ job_id }) => {
-        const poll = () =>
-          api
-            .run(job_id)
-            .then((job) => {
-              if (apply(job)) setLastJob(job);
-              else timer.current = window.setTimeout(poll, 300);
-            })
-            .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
-        poll();
-      })
-      .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+    const follow = (job_id: string) => {
+      const poll = () =>
+        api
+          .run(job_id)
+          .then((job) => {
+            if (apply(job)) {
+              setLastJob(job);
+              void refreshActiveJob();
+            } else timer.current = window.setTimeout(poll, 300);
+          })
+          .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+      poll();
+    };
+    // One run at a time on the API: a run that is already going (a normal run waiting at an approval,
+    // perhaps started before a reload or in another tab) is followed here instead of starting a new one
+    void refreshActiveJob().then((active) => {
+      if (active) return follow(active.job_id);
+      api
+        .startRun({ overrides: overridesFor(g.nodes), dry_run: backendNow().runMode === "dry" })
+        .then(({ job_id }) => {
+          void refreshActiveJob();
+          follow(job_id);
+        })
+        .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+    });
   };
 
   const start = () => {

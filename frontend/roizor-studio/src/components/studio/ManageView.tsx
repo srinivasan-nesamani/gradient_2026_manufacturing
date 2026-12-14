@@ -83,7 +83,7 @@ export function ManageView({ spec, graph, owner, onOwner, tested, running, onTes
       </Button>
     ) : (
       <Button variant="primary" size="sm" icon={<Icon icon={PlayIcon} />} loading={running} onClick={onTest}>
-        Start a test run
+        Run it once
       </Button>
     );
   const nextText =
@@ -96,7 +96,7 @@ export function ManageView({ spec, graph, owner, onOwner, tested, running, onTes
         : stage === "sandbox"
           ? "The sandbox runs look right? Go live to run it on its schedule."
           : tested
-            ? "The test run finished. The sandbox replays it on the last six scheduled slots' real data."
+            ? "The run finished. The sandbox replays it on the last six scheduled slots' real data."
             : "Run it once on sample data to see every step work.";
 
   const history = [

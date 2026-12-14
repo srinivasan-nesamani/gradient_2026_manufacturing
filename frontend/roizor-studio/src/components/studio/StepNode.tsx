@@ -33,7 +33,7 @@ export function StageHeader({ number, title, steps }: { number: number; title: s
 }
 
 /** Where a step is in a test run */
-export type RunState = "running" | "done" | "skipped" | "failed";
+export type RunState = "running" | "waiting" | "done" | "skipped" | "failed";
 
 export type StepNodeProps = {
   type: string;
@@ -58,6 +58,7 @@ export type StepNodeProps = {
 /** A step's status, as its card and its properties show it */
 export function StepStatus({ needs = [], unset, off, kind, run, runMs }: { needs?: string[]; unset?: boolean; off?: boolean; kind?: string; run?: RunState; runMs?: number }) {
   if (run === "running") return <Badge tone="info" dot>Running…</Badge>;
+  if (run === "waiting") return <Badge tone="warning" dot>Waiting for approval</Badge>;
   if (run === "done") return <Badge tone="success" dot>{runMs != null ? `Done · ${fmtMs(runMs)}` : "Done"}</Badge>;
   if (run === "skipped") return <Badge dot className="status-skipped">Skipped</Badge>;
   if (run === "failed") return <Badge tone="danger" dot>Failed</Badge>;
@@ -109,7 +110,7 @@ export function StepNode({ type, title, description, summary, needs = [], unset,
             ) : summary ? (
               <code className="step__summary" title={summary}>{summary}</code>
             ) : null}
-            {time && <span className="step__time mono small" title="How long it took in the latest test run">{time}</span>}
+            {time && <span className="step__time mono small" title="How long it took in the latest run">{time}</span>}
           </CardFooter>
         )}
       </Card>

@@ -26,14 +26,14 @@ export function RunRecords({ refresh }: { refresh: number }) {
   if (b.state !== "up") return null;
   return (
     <section aria-labelledby="runs-records">
-      <SectionLabel id="runs-records" aside="runs/*.json, newest first: make demo, make eval and real test runs">
+      <SectionLabel id="runs-records" aside="runs/*.json, newest first: make demo, make eval and Studio runs">
         Run records
       </SectionLabel>
       <Card>
         <CardHeader icon={<TileIcon icon={HistoryIcon} />} title={records ? `${records.length} recent runs in runs/` : "Loading…"} titleAs="h3" />
         <CardContent>
           {error && <p className="small runs__err">{error}</p>}
-          {records && records.length === 0 && <p className="muted small">No runs yet. Run make demo, or a test run from Design.</p>}
+          {records && records.length === 0 && <p className="muted small">No runs yet. Run make demo, or Run on Design.</p>}
           {records && records.length > 0 && (
             <table className="eco-table">
               <thead>

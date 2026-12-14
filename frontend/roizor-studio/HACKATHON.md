@@ -90,7 +90,10 @@ make studio-web   # http://localhost:5173 – forwards /api to the API
 ```
 
 - **Ready blocks** are the ones `usecase.yaml` runs: all 14, from `load_data` to `draft_purchase_order`. On the canvas they read "in usecase.yaml" and have a purple edge. Their settings and details come from their `manifest.yaml`.
-- **Test run** runs `usecase.yaml` for real, as a dry run. Each ready step shows its real status and time. The approval step is recorded pending (a dry run never asks) and the outbox step shows the drafts as planned. Steps whose block isn't in `usecase.yaml` are skipped and say so. The whole chain takes about 40–75 s. A setting you change on a ready step is sent as an override for that run only; `usecase.yaml` itself isn't changed.
+- **Run** runs `usecase.yaml` for real. Pick the mode beside the button (the choice is remembered):
+  - **Dry run** (default): approvals are recorded pending (never asked) and the drafts are planned; nothing is written. Same as `make demo`.
+  - **Normal run**: the run stops at each approval and waits for you in the run panel. That is `ok_to_switch`, and then `draft_change_notice` and `draft_purchase_order`, which each ask before they write. The card shows the question and what the step before printed (the substitutes table). **Approve and continue** carries on; **Deny and stop** stops the run there, and the later steps are skipped. Approved drafts are written to `outbox/`; nothing is ever sent. Each answer, with who gave it and the note, shows on its step and in the run's log. An approval nobody answers within an hour counts as denied.
+  - Each ready step shows its real status and time. The whole chain takes about 40–75 s (plus the time you take to answer). A setting you change on a ready step is sent as an override for that run only; `usecase.yaml` itself isn't changed.
 - **Switchover → From usecase.yaml** shows the real output: a figure per block, the substitutes and the decision per event, where-used, the switch plan per event × line (click one for its scenarios and every move), and the planned change notices and purchase orders. **Data model** shows the data dir's tables and how they join. **Runs → Run records** lists `runs/*.json`.
 - **AI model:** `usecase.yaml` turns the model on: `read_spec_text` (`method: rules+model`, up to `max_model_parts: 50` parts) and `choose_substitute` (`use_agent: true`). The runner reads the model from `.env` (`make demo`, `python -m usecase.run`, `make studio-api` and `python -m demo.api` all load it); blocks never see the keys.
   - The top bar shows **Model · provider:model** (or **Model · offline** / **check .env**); each test run shows its model calls and cost.
@@ -99,7 +102,7 @@ make studio-web   # http://localhost:5173 – forwards /api to the API
   - `make studio-test` and `make check` stay offline (`MODEL_PROVIDER` empty).
 - **When a block is ready:** add it to `usecase.yaml`, restart the API, and reload the Studio. It needs no frontend change if its card already exists in `taxonomy.ts`.
 - **Without the API:** the top bar says "API offline · sample data", and the Studio works on sample data as before.
-- **Safety:** the API only does dry runs, never reads `_key/`, and listens on 127.0.0.1 only. Its tests run with `make studio-test`.
+- **Safety:** the API writes only after a person approves in the Studio (normal runs) and never sends anything; it never reads `_key/`, and listens on 127.0.0.1 only. Its tests run with `make studio-test`.
 
 ## Adding your own blocks (optional)
 

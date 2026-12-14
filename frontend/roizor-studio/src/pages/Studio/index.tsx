@@ -1,6 +1,6 @@
 /*
  * The Studio. The top bar switches between four modes:
- * - Design: the icon rail and library, the canvas, and the selected step's properties side by side. Test run opens
+ * - Design: the icon rail and library, the canvas, and the selected step's properties side by side. Run opens
  *   the run panel under the canvas. The panels can be resized by dragging the lines between them.
  * - Report: what the flow produces each run (src/components/studio/ReportView.tsx).
  * - Runs: every test, sandbox and live run (RunsView.tsx).
@@ -439,7 +439,7 @@ function Studio({ spec }: { spec: Spec }) {
             {runOpen && <ResizableHandle aria-label="Resize the run panel" />}
             {runOpen && (
               <ResizablePanel id="runs" defaultSize={36} minSize={20} maxSize={70}>
-                <aside className="surface dock--bottom" aria-label="Test runs">
+                <aside className="surface dock--bottom" aria-label="Runs">
                   <RunPanel
                     graph={flow.graph}
                     title={useCase.title}

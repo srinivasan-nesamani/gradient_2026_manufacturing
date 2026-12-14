@@ -55,7 +55,7 @@ export function readinessOf(spec: Spec, graph: Graph, owner: string, tested: boo
       : []),
     ...(s.explain ? [{ id: "checked", label: "The AI narrative is checked", detail: s.check ? `${s.check.title} checks every figure` : "Add a check after the AI step", ok: !!s.check, required: false, fix: s.explain.id }] : []),
     { id: "owner", label: "It has an owner", detail: owner.trim() || "Who answers for it once it's live", ok: !!owner.trim(), required: true, fix: "spec:owner" },
-    { id: "tested", label: "A test run passed", detail: tested ? "The latest test run finished" : "Run it once on sample data", ok: tested, required: false, fix: "test" },
+    { id: "tested", label: "A run passed", detail: tested ? "The latest run finished" : "Run it once on sample data", ok: tested, required: false, fix: "test" },
   ];
   return checks;
 }

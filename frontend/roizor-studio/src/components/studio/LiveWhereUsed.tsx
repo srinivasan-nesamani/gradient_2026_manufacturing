@@ -160,7 +160,7 @@ export function LiveWhereUsed() {
                   )}
                 </ul>
               ) : (
-                <p className="muted small">No real run yet. Run it here, or use Test run on the Design canvas.</p>
+                <p className="muted small">No real run yet. Run it here, or use Run on the Design canvas.</p>
               )}
             </CardContent>
           </Card>

@@ -140,3 +140,52 @@ def test_a_dry_run_runs_every_ready_step_and_returns_its_outputs() -> None:
     assert len(view["outputs"]["notices"]["notices"]) == len(lines)
     assert view["run_id"] in {r["run_id"] for r in client.get("/api/runs").json()["records"]}
     assert client.get(f"/api/records/{view['run_id']}").json()["status"] == "ok"
+
+
+def _wait(job_id: str, until: set[str], polls: int = 1800) -> dict:
+    for _ in range(polls):
+        view = client.get(f"/api/runs/{job_id}").json()
+        if view["status"] in until:
+            return view
+        time.sleep(0.1)
+    raise AssertionError(f"run {job_id} never reached {until}")
+
+
+def test_a_normal_run_waits_for_each_approval_and_stops_when_denied() -> None:
+    outbox = ROOT / "outbox"
+    before = {p.name: p.stat().st_mtime for p in outbox.glob("*")} if outbox.is_dir() else {}
+    job_id = client.post("/api/runs", json={"dry_run": False}).json()["job_id"]
+
+    # 1. It stops at usecase.yaml's approval step and waits for a person
+    view = _wait(job_id, {"waiting", "ok", "failed", "stopped"})
+    assert view["status"] == "waiting" and view["dry_run"] is False
+    pending = view["pending_approval"]
+    assert pending["step_id"] == "ok_to_switch"
+    # Any page (or a reloaded one) finds it, and a second run is refused while it waits
+    active = client.get("/api/runs/active").json()["job"]
+    assert active["job_id"] == job_id and active["pending_approval"]["id"] == pending["id"]
+    assert client.post("/api/runs", json={}).status_code == 409
+    # The substitutes to approve, as choose_substitute printed them
+    assert any("EV01" in line for line in pending["context"])
+    assert next(s for s in view["steps"] if s["step_id"] == "ok_to_switch")["status"] == "waiting"
+    assert client.post(f"/api/runs/{job_id}/approvals/wrong", json={"approved": True}).status_code == 409
+    r = client.post(f"/api/runs/{job_id}/approvals/{pending['id']}", json={"approved": True, "by": "test"})
+    assert r.status_code == 200
+
+    # 2. Approved: the run goes on, then asks again before the first block that writes drafts
+    view = _wait(job_id, {"waiting", "ok", "failed", "stopped"})
+    assert view["status"] == "waiting", view.get("error")
+    pending = view["pending_approval"]
+    assert pending["block"] == "draft_change_notice"
+    assert next(s for s in view["steps"] if s["step_id"] == "plan")["status"] == "ok"
+    client.post(f"/api/runs/{job_id}/approvals/{pending['id']}", json={"approved": False, "by": "test", "note": "not now"})
+
+    # 3. Denied: the run stops there and writes nothing
+    view = _wait(job_id, {"ok", "failed", "stopped"})
+    assert view["status"] == "stopped"
+    steps = {s["step_id"]: s["status"] for s in view["steps"]}
+    assert steps["ok_to_switch"] == "ok" and steps["notices"] == "denied" and steps["orders"] == "skipped"
+    assert [a["approved"] for a in view["approvals"]] == [True, False]
+    after = {p.name: p.stat().st_mtime for p in outbox.glob("*")} if outbox.is_dir() else {}
+    assert after == before
+    assert client.get("/api/runs/active").json()["job"] is None

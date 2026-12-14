@@ -193,7 +193,7 @@ function BackendBadge() {
   if (b.state === "checking") return null;
   const ready = Object.keys(b.blocks);
   return b.state === "up" ? (
-    <Badge tone="purple" dot title={`Studio API connected · usecase.yaml runs ${ready.join(", ")} · test runs are real dry runs`}>
+    <Badge tone="purple" dot title={`Studio API connected · usecase.yaml runs ${ready.join(", ")} · Run is a real dry run`}>
       {`API · ${ready.length} block${ready.length === 1 ? "" : "s"} ready`}
     </Badge>
   ) : (
