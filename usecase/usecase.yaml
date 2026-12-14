@@ -6,94 +6,99 @@ description: Choose a substitute for each discontinued part and plan the switch-
 # Paths are relative to the repo root. --data-dir on the command line overrides data_dir.
 blocks_dir: blocks
 data_dir: data/out
-graph: null                      # e.g. "{data_dir}/graph.json" or graph/graph.json
+graph: null # e.g. "{data_dir}/graph.json" or graph/graph.json
 outbox: outbox
 
 steps:
-  # Stage 1: raw CSVs -> typed, checked clean.* tables (exact decimals, usable stock).
-  - id: loaded
-    block: load_data
+# Stage 1: raw CSVs -> typed, checked clean.* tables (exact decimals, usable stock).
+- id: loaded
+  block: load_data
 
-  # Stage 1: purchased-part use per product unit (every BOM path) and per batch.
-  - id: bom
-    block: explode_bom
+# Stage 1: purchased-part use per product unit (every BOM path) and per batch.
+- id: bom
+  block: explode_bom
 
-  # Stage 2: knowledge graph (plant, line, product, BOM, part, family, supplier);
-  # block 8 builds Graph($plant_graph.graph) and gives the agent .as_tools().
-  - id: plant_graph
-    block: build_plant_graph
+# Stage 2: knowledge graph (plant, line, product, BOM, part, family, supplier);
+# block 8 builds Graph($plant_graph.graph) and gives the agent .as_tools().
+- id: plant_graph
+  block: build_plant_graph
 
-  # Stage 2: every product, line, plant and batch using each event's part from notice on.
-  - id: where_used
-    block: trace_where_used
+# Stage 2: every product, line, plant and batch using each event's part from notice on.
+- id: where_used
+  block: trace_where_used
 
-  # Stage 3: guard spec_text before any AI reads it (rules only) -> clean.part_text_safe.
-  - id: screened
-    block: screen_untrusted_text
+# Stage 3: guard spec_text before any AI reads it (rules only) -> clean.part_text_safe.
+- id: screened
+  block: screen_untrusted_text
 
-  # Stage 3: read every screened spec text (rules; model only if allowed) -> clean.part_specs.
-  - id: specs
-    block: read_spec_text
+# Stage 3: read every screened spec text (rules; model only if allowed) -> clean.part_specs.
+- id: specs
+  block: read_spec_text
+  # max_model_parts: free-form parts the rules can't read go to the model, at most this many
+  # (the manifest default 0 would never call it); the run's MODEL_BUDGET_USD still caps spend
+  settings: { method: rules+model, max_model_parts: 50 }
 
-  # Stage 3: hard-spec check and ranking per event -> clean.candidates.
-  - id: candidates
-    block: match_hard_specs
-    inputs: {events: $where_used.events}
+# Stage 3: hard-spec check and ranking per event -> clean.candidates.
+- id: candidates
+  block: match_hard_specs
+  inputs: { events: $where_used.events }
 
-  # Stage 4: confirm one substitute per event (block 7's top choice, or none) with
-  # evidence; marks events a person must decide. Prints the table to approve.
-  - id: choose
-    block: choose_substitute
-    inputs: {candidates: $candidates.events, events: $where_used.events, graph: $plant_graph.graph}
+# Stage 4: confirm one substitute per event (block 7's top choice, or none) with
+# evidence; marks events a person must decide. Prints the table to approve.
+- id: choose
+  block: choose_substitute
+  inputs: { candidates: $candidates.events, events: $where_used.events, graph: $plant_graph.graph }
+  settings: { use_agent: true }
 
-  # One approval for all events (dry run: recorded pending, run continues).
-  - id: ok_to_switch
-    type: approval
-    message: Approve the substitutes shown above?
+# One approval for all events (dry run: recorded pending, run continues).
+- id: ok_to_switch
+  type: approval
+  message: Approve the substitutes shown above?
 
-  # Stage 5: switch batch per approved substitute x affected line, before day 1
-  # (scenario 0 = optimise once) -> kpi.switch_plan; switches records for every
-  # scenario (block 10 re-plans them later).
-  - id: plan
-    block: plan_switchover
-    inputs: {events: $choose.events, where_used: $where_used.events}
+# Stage 5: switch batch per approved substitute x affected line, before day 1
+# (scenario 0 = optimise once) -> kpi.switch_plan; switches records for every
+# scenario (block 10 re-plans them later).
+- id: plan
+  block: plan_switchover
+  inputs: { events: $choose.events, where_used: $where_used.events }
 
-  # Stage 5: every simulated morning, move each switch point toward the new best
-  # batch (<= 3 batches a day, no peeking) for all scenarios -> kpi.switch_moves,
-  # kpi.switch_final; switches records with moves.
-  - id: replan
-    block: replan_switchover
-    inputs: {events: $choose.events, plans: $plan.plans, switches: $plan.switches}
+# Stage 5: every simulated morning, move each switch point toward the new best
+# batch (<= 3 batches a day, no peeking) for all scenarios -> kpi.switch_moves,
+# kpi.switch_final; switches records with moves.
+- id: replan
+  block: replan_switchover
+  inputs: { events: $choose.events, plans: $plan.plans, switches: $plan.switches }
 
-  # Stage 6: safety inspector: re-check every move chain and substitute; clamp,
-  # re-chain and log any break -> kpi.limit_checks; checked events and switches.
-  - id: check
-    block: check_switch_limits
-    inputs: {switches: $replan.switches, events: $choose.events, plans: $plan.plans}
+# Stage 6: safety inspector: re-check every move chain and substitute; clamp,
+# re-chain and log any break -> kpi.limit_checks; checked events and switches.
+- id: check
+  block: check_switch_limits
+  inputs: { switches: $replan.switches, events: $choose.events, plans: $plan.plans }
 
-  # Stage 6: which events get drafts: substitute + status ok only; events a
-  # person must decide are listed "waiting for a person" (nothing drafted).
-  - id: prepare
-    block: prepare_drafts
-    inputs: {events: $check.events, planned_switches: $plan.planned_switches, plant_quantities: $plan.plant_quantities}
+# Stage 6: which events get drafts: substitute + status ok only; events a
+# person must decide are listed "waiting for a person" (nothing drafted).
+- id: prepare
+  block: prepare_drafts
+  inputs: { events: $check.events, planned_switches: $plan.planned_switches, plant_quantities: $plan.plant_quantities }
 
-  # Stage 6: draft change notices (one per event x line) and purchase orders (one
-  # per event) to outbox/. needs_approval: dry run -> planned only, nothing written.
-  - id: notices
-    block: draft_change_notice
-    # same daily move limit as replan / check (their max_move_per_day default: 3)
-    settings: {max_move_per_day: 3}
-    inputs: {events: $prepare.notice_events, planned_switches: $prepare.planned_switches, approval_reference: "usecase:ok_to_switch"}
+# Stage 6: draft change notices (one per event x line) and purchase orders (one
+# per event) to outbox/. needs_approval: dry run -> planned only, nothing written.
+- id: notices
+  block: draft_change_notice
+  # same daily move limit as replan / check (their max_move_per_day default: 3)
+  settings: { max_move_per_day: 3 }
+  inputs: { events: $prepare.notice_events, planned_switches: $prepare.planned_switches, approval_reference: "usecase:ok_to_switch" }
 
-  - id: orders
-    block: draft_purchase_order
-    inputs: {events: $prepare.purchase_events, plant_quantities: $prepare.plant_quantities, approval_reference: "usecase:ok_to_switch"}
+- id: orders
+  block: draft_purchase_order
+  inputs: { events: $prepare.purchase_events, plant_quantities: $prepare.plant_quantities, approval_reference: "usecase:ok_to_switch" }
 
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results:
   events: $check.events
   switches: $check.switches
+
 #  cases: $decide.cases          # each item: id fields + predicted fields + evidence
 # Each step is a block or an approval:
 #

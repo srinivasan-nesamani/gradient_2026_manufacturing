@@ -9,7 +9,8 @@
  * the team adds it to usecase.yaml.
  */
 import { useSyncExternalStore } from "react";
-import { blockTypes, type FieldDef } from "@/data/studio-mock";
+import { blockTypes, type ConfigValue, type FieldDef } from "@/data/studio-mock";
+import { initialGraph } from "@/lib/flow";
 
 /* ---------- What the API returns ---------- */
 
@@ -42,7 +43,11 @@ export type ApiUseCase = {
   data_ready: boolean;
   steps: { id: string; type: "block" | "approval"; block: string | null; settings: Record<string, unknown>; inputs: Record<string, unknown>; message: string }[];
   results: Record<string, string>;
+  /** The model a run uses, from .env (provider:model and budget; never a key) */
+  model?: ApiModel;
 };
+
+export type ApiModel = { configured: boolean; label?: string; budget_usd?: number; error: string | null };
 
 export type ApiStepStatus = "queued" | "running" | "ok" | "failed" | "denied" | "pending" | "skipped";
 export type ApiJobStep = { step_id: string; block: string | null; status: ApiStepStatus; seconds: number | null; error?: string | null };
@@ -59,6 +64,56 @@ export type ApiJob = {
   steps: ApiJobStep[];
   log?: string[];
   outputs?: Record<string, Record<string, unknown>>;
+  /** The run record (steps with their decisions and planned writes) */
+  record?: { model?: string; total_model_calls?: number; total_cost_usd?: number; steps?: { step_id: string; block: string | null; status: string; record?: { writes?: { kind: string; target: string; detail: string }[]; decisions?: { subject: string; decision: string; reason: string }[] } | null }[] } | null;
+  /** One row per event x line: the plan and what re-planning did across the scenarios */
+  digest?: { lines: SwitchLine[] } | null;
+};
+
+export type SwitchLine = {
+  event_id: string;
+  plant_id: string;
+  line_id: string;
+  switch_batch_no: number | null;
+  earliest_batch_no: number;
+  runout_batch_no: number | null;
+  runout_date: string | null;
+  expected_scrap_units: number;
+  expected_scrap_usd: string;
+  expected_stopped_batches: number;
+  expected_stopped_hours: number;
+  days_of_cover: string;
+  safe_window_batches: number;
+  reason: string;
+  scenarios: number;
+  zero_stoppage: number;
+  stopped_batches: number;
+  stopped_hours: number;
+  moves: number;
+  moved_scenarios: number;
+  final_min: number | null;
+  final_max: number | null;
+};
+
+export type SwitchMove = { date: string; from_batch: number | null; to_batch: number };
+export type LineDetail = {
+  event_id: string;
+  line_id: string;
+  plan: SwitchLine | null;
+  finals: { scenario_id: number; planned_batch_no: number; switch_batch_no: number | null; moves: number; moved_batches: number; stopped_batches: number; stopped_hours: number }[];
+  switches: { scenario_id: number; switch_batch_no: number | null; moves: SwitchMove[] }[];
+  checks: { scenario_id: number; date: string; check: string; before: string; after: string; action: string }[];
+};
+
+export type ChosenEvent = {
+  event_id: string;
+  substitute: string | null;
+  needs_recert: boolean;
+  rejected: { part_id: string; failed_spec: string }[];
+  evidence: { source: string; id: string; quote: string | null }[];
+  decided_by: string;
+  status: string;
+  reasons: string[];
 };
 
 export type ApiRecordSummary = {
@@ -112,6 +167,7 @@ export const api = {
   run: (jobId: string) => call<ApiJob>(`/runs/${jobId}`),
   runs: () => call<{ jobs: ApiJob[]; records: ApiRecordSummary[] }>("/runs"),
   dataModel: () => call<ApiDataModel>("/data-model"),
+  line: (jobId: string, eventId: string, lineId: string) => call<LineDetail>(`/runs/${jobId}/lines/${eventId}/${lineId}`),
 };
 
 /** The data dir's tables as GET /api/data-model reads them: columns with DuckDB's types, row counts, meta.json */
@@ -156,6 +212,9 @@ export const isReady = (type: string) => backend.state === "up" && type in backe
 const textChoices: Record<string, string[]> = {
   on_issue: ["drop_row", "fail"],
   method: ["rules", "rules+model"],
+  agent_scope: ["unclear", "all"],
+  forecast_stat: ["max", "mean"],
+  rounding_mode: ["ROUND_HALF_EVEN", "ROUND_HALF_UP"],
 };
 
 /** The canvas fields for a ready block's plain settings; tables and mappings stay in usecase.yaml */
@@ -184,12 +243,36 @@ function applyBlocks(blocks: ApiBlock[]) {
   }
 }
 
+/** A setting's usecase.yaml value as the canvas holds it: true/false are a select's text */
+function canvasValue(s: ApiSetting): ConfigValue | undefined {
+  if (s.kind === "fixed" || s.value == null) return undefined;
+  if (s.kind === "bool") return s.value ? "true" : "false";
+  return s.value as ConfigValue;
+}
+
+/** The canvas opens with usecase.yaml's settings, not the template's: so the Studio shows what the
+ *  command line runs, and a test run sends only what someone changed on the canvas */
+function syncTemplate(blocks: ApiBlock[]) {
+  const byName = Object.fromEntries(blocks.map((b) => [b.name, b]));
+  for (const node of initialGraph.nodes) {
+    const b = byName[node.type];
+    if (!b) continue;
+    const config = (node.config = { ...node.config });
+    for (const s of b.settings) {
+      const v = canvasValue(s);
+      if (v === undefined) delete config[s.key];
+      else config[s.key] = v;
+    }
+  }
+}
+
 /** Asks the API once, at start-up. Never waits more than `timeoutMs`: the Studio opens either way */
 export async function loadBackend(timeoutMs = 1500) {
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), timeoutMs));
   try {
     const [usecase, blocks] = await Promise.race([Promise.all([api.usecase(), api.blocks()]), timeout]);
     applyBlocks(blocks);
+    syncTemplate(blocks);
     set({ state: "up", usecase, blocks: Object.fromEntries(blocks.map((b) => [b.name, b])), error: undefined });
   } catch (e) {
     set({ state: "down", error: e instanceof Error ? e.message : String(e) });

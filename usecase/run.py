@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import csv
 import importlib
+import os
 import sys
 import time
 import traceback
@@ -223,6 +224,35 @@ def _summary_line(index: int, total: int, step: StepRecord) -> str:
             else f" ({how})"
         )
     return line
+
+
+def load_env_file(path: Path | None = None) -> list[str]:
+    """Put the model settings from .env (repo root) into os.environ, for make_model().
+
+    Runner only: blocks never read the environment. A variable already set to a
+    non-empty value wins (make exports .env itself; a shell can override it).
+    Returns the names it set, never their values.
+    """
+    path = ROOT / ".env" if path is None else path
+    if not path.is_file():
+        return []
+    set_names = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        name, value = (part.strip() for part in line.split("=", 1))
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        elif " #" in value:
+            value = value.split(" #", 1)[0].rstrip()
+        if not name or os.environ.get(name):
+            continue
+        os.environ[name] = value
+        set_names.append(name)
+    return set_names
 
 
 def run_usecase(
@@ -548,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--results-out", type=Path, default=None)
     args = parser.parse_args(argv)
+    load_env_file()  # the model from .env, also when run without make
     if args.unattended and not args.dry_run:
         parser.error("--unattended is always a dry run; drop --no-dry-run")
     result = run_usecase(

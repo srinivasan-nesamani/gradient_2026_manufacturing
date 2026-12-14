@@ -89,9 +89,14 @@ make studio-api   # 127.0.0.1:8000 – needs `uv sync --all-extras` (or make set
 make studio-web   # http://localhost:5173 – forwards /api to the API
 ```
 
-- **Ready blocks** are the ones `usecase.yaml` runs (now `load_data`, `explode_bom`, `trace_where_used`). On the canvas they read "in usecase.yaml" and have a purple edge. Their settings and details come from their `manifest.yaml`.
-- **Test run** runs `usecase.yaml` for real, as a dry run. Each ready step shows its real status and time. Steps whose block isn't in `usecase.yaml` yet are skipped and say so. A setting you change on a ready step is sent as an override for that run only; `usecase.yaml` itself isn't changed.
-- **Switchover → From usecase.yaml** shows the real output: clean tables, BOM figures and every event from `trace_where_used`. **Runs → Run records** lists `runs/*.json`.
+- **Ready blocks** are the ones `usecase.yaml` runs: all 14, from `load_data` to `draft_purchase_order`. On the canvas they read "in usecase.yaml" and have a purple edge. Their settings and details come from their `manifest.yaml`.
+- **Test run** runs `usecase.yaml` for real, as a dry run. Each ready step shows its real status and time. The approval step is recorded pending (a dry run never asks) and the outbox step shows the drafts as planned. Steps whose block isn't in `usecase.yaml` are skipped and say so. The whole chain takes about 40–75 s. A setting you change on a ready step is sent as an override for that run only; `usecase.yaml` itself isn't changed.
+- **Switchover → From usecase.yaml** shows the real output: a figure per block, the substitutes and the decision per event, where-used, the switch plan per event × line (click one for its scenarios and every move), and the planned change notices and purchase orders. **Data model** shows the data dir's tables and how they join. **Runs → Run records** lists `runs/*.json`.
+- **AI model:** `usecase.yaml` turns the model on: `read_spec_text` (`method: rules+model`, up to `max_model_parts: 50` parts) and `choose_substitute` (`use_agent: true`). The runner reads the model from `.env` (`make demo`, `python -m usecase.run`, `make studio-api` and `python -m demo.api` all load it); blocks never see the keys.
+  - The top bar shows **Model · provider:model** (or **Model · offline** / **check .env**); each test run shows its model calls and cost.
+  - The canvas opens with `usecase.yaml`'s settings, so a test run sends only what you change there.
+  - The model is asked only when it's needed: free-form spec text the rules can't read, and (with `agent_scope: unclear`) events with unclear parts. On `data/out` the rules read everything, so a run can make 0 calls. Set `agent_scope: all` to have the agent check every event.
+  - `make studio-test` and `make check` stay offline (`MODEL_PROVIDER` empty).
 - **When a block is ready:** add it to `usecase.yaml`, restart the API, and reload the Studio. It needs no frontend change if its card already exists in `taxonomy.ts`.
 - **Without the API:** the top bar says "API offline · sample data", and the Studio works on sample data as before.
 - **Safety:** the API only does dry runs, never reads `_key/`, and listens on 127.0.0.1 only. Its tests run with `make studio-test`.

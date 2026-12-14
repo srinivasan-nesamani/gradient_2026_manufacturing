@@ -187,7 +187,7 @@ export function SwitchoverView({ graph, onShowStep }: { graph: Graph; onShowStep
 
         <div className="view__note" role="note">
           <Badge tone="info">Preview</Badge>
-          <span className="small">"From usecase.yaml" is real output of the ready blocks. The sections after it are sample events shaped like the answer key's planted cases, replayed with the statement's simulation rules. Dry run: change notices and purchase orders go to the outbox and are never sent.</span>
+          <span className="small">"From usecase.yaml" is the real output of every block in usecase.yaml, from choosing the substitute to the drafts. The sections after it are an interactive sample to explore policies and rollback by hand: sample events replayed with the statement's simulation rules. Dry run: change notices and purchase orders are planned, never sent.</span>
         </div>
 
         <LiveWhereUsed />

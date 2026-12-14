@@ -201,6 +201,28 @@ function BackendBadge() {
   );
 }
 
+/** The model usecase.yaml's AI steps call (read_spec_text, choose_substitute's agent): from .env */
+function ModelBadge() {
+  const b = useBackend();
+  if (b.state !== "up" || !b.usecase?.model) return null;
+  const m = b.usecase.model;
+  if (m.configured)
+    return (
+      <Badge tone="success" dot title={`Runs call ${m.label} (from .env), up to USD ${m.budget_usd?.toFixed(2)} a run. The code re-checks every answer.`}>
+        {`Model · ${m.label}`}
+      </Badge>
+    );
+  return (
+    <Badge
+      tone="warning"
+      dot
+      title={m.error ? `The model in .env can't be used: ${m.error}` : "MODEL_PROVIDER isn't set in .env: the AI steps fall back to rules and code. Set it, then restart the API."}
+    >
+      {m.error ? "Model · check .env" : "Model · offline"}
+    </Badge>
+  );
+}
+
 export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec, stage, onGoLive, onShowStep, assistantOpen, onAssistant }: TopBarProps) {
   const blockers = blockersOf(graph, owner, spec);
   const live = stage === "live";
@@ -215,6 +237,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
         <UseCaseName title={title} onRename={onRename} />
         <Badge tone={live ? "success" : stage === "sandbox" ? "info" : "neutral"} dot>{`${stageLabel[stage]}${live && spec.paused ? " · paused" : ""} · v1`}</Badge>
         <BackendBadge />
+        <ModelBadge />
       </div>
 
       <SegmentedControl<Mode>

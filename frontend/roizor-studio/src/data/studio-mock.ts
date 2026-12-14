@@ -376,13 +376,14 @@ export const outputExamples: Record<string, Record<string, [string, unknown]>> =
   screen_untrusted_text: { checked: ["number", 1500], flagged: ["number", 3], flagged_part_ids: ["array<string>", ["PRT00412"]], segments_removed: ["number", 4] },
   read_spec_text: { parsed: ["number", 1500], free_form: ["number", 162], repaired: ["number", 4], low_confidence: ["number", 7] },
   match_hard_specs: { qualifying: ["array<string>", ["P-1187", "P-0952"]], rejected: ["array<reject>", [{ part_id: "P-1203", failed_spec: "rating" }, { part_id: "P-0866", failed_spec: "material" }]] },
-  choose_substitute: { substitute: ["string", "P-1187"], needs_recert: ["boolean", false], reasons: ["array<string>", ["Lowest unit_cost among qualifying parts (12.40)", "Lead time 21 days"]], agent_steps: ["number", 5] },
+  choose_substitute: { events: ["array<choice>", [{ event_id: "EV01", substitute: "PRT00104", needs_recert: false, decided_by: "code", status: "ok" }]], needs_person: ["number", 1] },
   substitute_approval: { approved_by: ["string", "Engineering change coordinator"], approved: ["boolean", true] },
-  plan_switchover: { switches: ["array<switch>", [{ line_id: "L07", switch_batch_no: 34 }, { line_id: "L02", switch_batch_no: 29 }]] },
-  replan_switchover: { policy: ["string", "replan_daily"], moves: ["array<move>", [{ date: "2026-12-18", from_batch: 34, to_batch: 36 }]] },
-  check_switch_limits: { passed: ["boolean", true], violations: ["array<string>", []], rolled_back: ["number", 0] },
-  draft_change_notice: { notices: ["number", 2], to: ["array<string>", ["L02", "L07"]] },
-  draft_purchase_order: { part_id: ["string", "P-1187"], qty: ["number", 4200], supplier_id: ["string", "S-14"] },
+  plan_switchover: { plans: ["array<plan>", [{ event_id: "EV01", line_id: "L09", switch_batch_no: 53, expected_scrap_units: 858 }]], planned_switches: ["array<switch>", [{ event_id: "EV01", line_id: "L09", planned_switch_batch: 53 }]] },
+  replan_switchover: { finals: ["array<final>", [{ event_id: "EV01", line_id: "L09", scenario_id: 3, planned_batch_no: 53, switch_batch_no: 51, moves: 2 }]] },
+  check_switch_limits: { checked: ["number", 650], broken: ["number", 0], fixed: ["number", 0], to_person: ["number", 0] },
+  prepare_drafts: { notice_events: ["array<event>", [{ event_id: "EV01", substitute: "PRT00104" }]], waiting_for_person: ["array<string>", ["EV07"]] },
+  draft_change_notice: { notices: ["array<string>", ["change_notice_EV01_L09.md"]] },
+  draft_purchase_order: { orders: ["array<string>", ["purchase_order_EV01.md"]] },
 };
 
 /* ---------- The use case ---------- */

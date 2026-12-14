@@ -5,6 +5,12 @@
       "name": "roizor-studio",
       "url": "http://localhost:5173",
       "port": 5173
+    },
+    {
+      "name": "roizor-studio-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend/roizor-studio", "run", "dev"],
+      "port": 5173
     }
   ]
 }
