@@ -30,7 +30,14 @@ export type TestRun = {
   startedAt: number;
   status: "running" | "passed" | "skipped" | "failed";
   /** Set when the run ran usecase.yaml for real through the Studio API (a dry run) */
-  backend?: { jobId: string; runId: string | null; dataDir: string; error: string | null };
+  backend?: {
+    jobId: string;
+    runId: string | null;
+    dataDir: string;
+    error: string | null;
+    /** From the run record once it ends: the model it used ("offline" without one), its calls and cost */
+    model?: { label: string; calls: number; costUsd: number };
+  };
   steps: StepRun[];
   /** Total time, once done */
   ms?: number;
@@ -126,7 +133,13 @@ export function useTestRuns(graph: Graph) {
       update(n, (r) => ({
         ...r,
         steps,
-        backend: { jobId: job.job_id, runId: job.run_id, dataDir: job.data_dir, error: job.error },
+        backend: {
+          jobId: job.job_id,
+          runId: job.run_id,
+          dataDir: job.data_dir,
+          error: job.error,
+          model: job.record?.model ? { label: job.record.model, calls: job.record.total_model_calls ?? 0, costUsd: job.record.total_cost_usd ?? 0 } : undefined,
+        },
         ...(over ? { status: job.status === "ok" ? (skips ? "skipped" : "passed") : "failed", ms: job.ms ?? clock } : {}),
       }));
       return over;

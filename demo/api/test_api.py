@@ -15,12 +15,45 @@ from demo.api.app import ROOT, app
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call the model: `make studio-test` exports .env, so turn it off here.
+    usecase.yaml asks for the model (rules+model, use_agent); without one, code decides."""
+    monkeypatch.setenv("MODEL_PROVIDER", "")
+
+
 def test_health_lists_the_ready_blocks_in_usecase_order() -> None:
     r = client.get("/api/health")
     assert r.status_code == 200
     body = r.json()
     assert body["statement"] == 4
     assert body["ready_blocks"][:3] == ["load_data", "explode_bom", "build_plant_graph"]
+
+
+def test_health_says_which_model_runs_use_but_no_key() -> None:
+    model = client.get("/api/health").json()["model"]
+    assert model == {"configured": False, "error": None}
+    assert client.get("/api/usecase").json()["model"] == model
+
+
+def test_env_file_sets_only_unset_names(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from usecase.run import load_env_file
+
+    env = tmp_path / ".env"
+    env.write_text(
+        "# comment\nSTUDIO_T_A=one\nexport STUDIO_T_B=\"two words\"\nSTUDIO_T_C=three # note\nSTUDIO_T_D=kept\n",
+        encoding="utf-8",
+    )
+    for name in ("STUDIO_T_A", "STUDIO_T_B", "STUDIO_T_C"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("STUDIO_T_D", "shell")
+    assert load_env_file(env) == ["STUDIO_T_A", "STUDIO_T_B", "STUDIO_T_C"]
+    import os
+
+    assert (os.environ["STUDIO_T_A"], os.environ["STUDIO_T_B"], os.environ["STUDIO_T_C"]) == ("one", "two words", "three")
+    assert os.environ["STUDIO_T_D"] == "shell"
+    for name in ("STUDIO_T_A", "STUDIO_T_B", "STUDIO_T_C"):
+        monkeypatch.delenv(name)
 
 
 def test_blocks_come_from_the_manifests() -> None:
@@ -42,6 +75,11 @@ def test_blocks_come_from_the_manifests() -> None:
     tables = next(s for s in blocks["load_data"]["settings"] if s["key"] == "tables")
     assert tables["kind"] == "fixed"
     # A long word list stays in usecase.yaml; a switch is editable
+    # The values are usecase.yaml's: the Studio opens with what the command line runs
+    specs = {s["key"]: s for s in blocks["read_spec_text"]["settings"]}
+    assert specs["method"]["value"] == "rules+model"
+    choose = {s["key"]: s for s in blocks["choose_substitute"]["settings"]}
+    assert choose["use_agent"]["value"] is True
     screen = {s["key"]: s for s in blocks["screen_untrusted_text"]["settings"]}
     assert screen["allowed_words"]["kind"] == "fixed"
     assert screen["enabled"]["kind"] == "bool"

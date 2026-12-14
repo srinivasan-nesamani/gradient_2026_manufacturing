@@ -9,7 +9,8 @@
  * the team adds it to usecase.yaml.
  */
 import { useSyncExternalStore } from "react";
-import { blockTypes, type FieldDef } from "@/data/studio-mock";
+import { blockTypes, type ConfigValue, type FieldDef } from "@/data/studio-mock";
+import { initialGraph } from "@/lib/flow";
 
 /* ---------- What the API returns ---------- */
 
@@ -42,7 +43,11 @@ export type ApiUseCase = {
   data_ready: boolean;
   steps: { id: string; type: "block" | "approval"; block: string | null; settings: Record<string, unknown>; inputs: Record<string, unknown>; message: string }[];
   results: Record<string, string>;
+  /** The model a run uses, from .env (provider:model and budget; never a key) */
+  model?: ApiModel;
 };
+
+export type ApiModel = { configured: boolean; label?: string; budget_usd?: number; error: string | null };
 
 export type ApiStepStatus = "queued" | "running" | "ok" | "failed" | "denied" | "pending" | "skipped";
 export type ApiJobStep = { step_id: string; block: string | null; status: ApiStepStatus; seconds: number | null; error?: string | null };
@@ -60,7 +65,7 @@ export type ApiJob = {
   log?: string[];
   outputs?: Record<string, Record<string, unknown>>;
   /** The run record (steps with their decisions and planned writes) */
-  record?: { steps?: { step_id: string; block: string | null; status: string; record?: { writes?: { kind: string; target: string; detail: string }[]; decisions?: { subject: string; decision: string; reason: string }[] } | null }[] } | null;
+  record?: { model?: string; total_model_calls?: number; total_cost_usd?: number; steps?: { step_id: string; block: string | null; status: string; record?: { writes?: { kind: string; target: string; detail: string }[]; decisions?: { subject: string; decision: string; reason: string }[] } | null }[] } | null;
   /** One row per event x line: the plan and what re-planning did across the scenarios */
   digest?: { lines: SwitchLine[] } | null;
 };
@@ -238,12 +243,36 @@ function applyBlocks(blocks: ApiBlock[]) {
   }
 }
 
+/** A setting's usecase.yaml value as the canvas holds it: true/false are a select's text */
+function canvasValue(s: ApiSetting): ConfigValue | undefined {
+  if (s.kind === "fixed" || s.value == null) return undefined;
+  if (s.kind === "bool") return s.value ? "true" : "false";
+  return s.value as ConfigValue;
+}
+
+/** The canvas opens with usecase.yaml's settings, not the template's: so the Studio shows what the
+ *  command line runs, and a test run sends only what someone changed on the canvas */
+function syncTemplate(blocks: ApiBlock[]) {
+  const byName = Object.fromEntries(blocks.map((b) => [b.name, b]));
+  for (const node of initialGraph.nodes) {
+    const b = byName[node.type];
+    if (!b) continue;
+    const config = (node.config = { ...node.config });
+    for (const s of b.settings) {
+      const v = canvasValue(s);
+      if (v === undefined) delete config[s.key];
+      else config[s.key] = v;
+    }
+  }
+}
+
 /** Asks the API once, at start-up. Never waits more than `timeoutMs`: the Studio opens either way */
 export async function loadBackend(timeoutMs = 1500) {
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), timeoutMs));
   try {
     const [usecase, blocks] = await Promise.race([Promise.all([api.usecase(), api.blocks()]), timeout]);
     applyBlocks(blocks);
+    syncTemplate(blocks);
     set({ state: "up", usecase, blocks: Object.fromEntries(blocks.map((b) => [b.name, b])), error: undefined });
   } catch (e) {
     set({ state: "down", error: e instanceof Error ? e.message : String(e) });

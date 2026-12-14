@@ -15,6 +15,12 @@ parser.add_argument("--port", type=int, default=8000)
 parser.add_argument("--reload", action="store_true", help="restart when code changes")
 args = parser.parse_args()
 
+# The model settings from .env, so a run from the Studio calls the same model as the
+# command line (make studio-api exports .env too; this covers `python -m demo.api`).
+from usecase.run import load_env_file  # noqa: E402
+
+load_env_file()
+
 # 127.0.0.1 only: the API runs the use case and must not be reachable from the network
 uvicorn.run(
     "demo.api.app:app",

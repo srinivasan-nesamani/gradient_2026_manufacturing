@@ -61,6 +61,14 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
         {run.status === "running" ? <Spinner size={14} label="Running" /> : <Icon icon={run.status === "passed" ? CircleCheckIcon : run.status === "failed" ? AlertIcon : SkipIcon} className={run.status === "passed" ? "runs__ok" : run.status === "failed" ? "runs__err" : "runs__skip"} />}
         <span className="runs__name">{`Test run #${run.n}`}</span>
         {run.backend && <Badge tone="purple" title={`Ran usecase.yaml through the Studio API (dry run) on ${run.backend.dataDir}${run.backend.runId ? ` · run record ${run.backend.runId}` : ""}`}>usecase.yaml</Badge>}
+        {run.backend?.model && (
+          <Badge
+            tone={run.backend.model.label === "offline" ? "warning" : "success"}
+            title={run.backend.model.label === "offline" ? "No model in .env: the AI steps used rules and code" : `${run.backend.model.calls} model calls · USD ${run.backend.model.costUsd.toFixed(4)}`}
+          >
+            {run.backend.model.label === "offline" ? "offline" : `${run.backend.model.calls} model calls · USD ${run.backend.model.costUsd.toFixed(2)}`}
+          </Badge>
+        )}
         <span className="muted small mono">{clock(run.startedAt)}</span>
         <span className="runs__grow" />
         {run.status === "running" ? (

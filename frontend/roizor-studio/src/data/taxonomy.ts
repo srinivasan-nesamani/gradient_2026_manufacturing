@@ -236,14 +236,14 @@ export const businessAreas: BusinessArea[] = [
             { key: "max_quote_chars", label: "max_quote_chars", type: "number", min: 10, max: 400, step: 10, hint: "Longest quote of screened text kept in a reason." },
           ]),
           sb("read_spec_text", "read_spec_text", "ai", "Spec text into dimensions, rating, material, certs", [
-            { key: "method", label: "method", type: "select", options: ["rules", "rules+model"], hint: "S1–S4 layouts are read by rules; free-form text goes to the model only with rules+model and a configured model." },
+            { key: "method", label: "method", type: "select", options: ["rules", "rules+model"], hint: "S1–S4 layouts are read by rules; free-form text goes to the model from .env (usecase.yaml: rules+model). With no model in .env, it is left unread." },
             { key: "max_model_parts", label: "max_model_parts", type: "number", min: 0, max: 500, step: 1, hint: "Most free-form parts sent to the model per run." },
           ]),
           sb("match_hard_specs", "match_hard_specs", "check", "Family, dimensions ± tol, rating, material", [
             { key: "rounding_dp", label: "rounding_dp", type: "number", min: 0, max: 10, step: 1, hint: "Decimal places for both ratings after converting to the original's unit." },
           ]),
           sb("choose_substitute", "choose_substitute", "ai", "One substitute per event with evidence, or a person decides", [
-            { key: "use_agent", label: "use_agent", type: "select", options: ["false", "true"], hint: "Run the agent (needs a model in .env; without one, code decides). Off by default so runs cost nothing." },
+            { key: "use_agent", label: "use_agent", type: "select", options: ["false", "true"], hint: "Run the agent with the model from .env (usecase.yaml: true). The code re-checks and re-ranks what it says; with no model in .env, the code decides." },
             { key: "agent_scope", label: "agent_scope", type: "select", options: ["unclear", "all"], hint: "unclear: only events where an unsure part is cheaper than the top choice; all: every event." },
             { key: "max_steps", label: "max_steps", type: "number", min: 1, max: 30, step: 1, hint: "Agent steps per event; then it stops and a person checks." },
             { key: "budget_usd_per_event", label: "budget_usd_per_event", type: "number", unit: "$", min: 0, max: 5, step: 0.01, hint: "Model spend allowed per event." },
@@ -440,9 +440,9 @@ export const ecoTemplate: Template = {
     { id: "graph", type: "build_plant_graph", column: 1, y: 480, config: { include_unused_parts: "true" } },
     { id: "trace", type: "trace_where_used", column: 1, y: 700, config: { max_lines_per_plant: 1 }, description: "Stage 2 · Every product, line and scheduled batch that uses the part." },
     { id: "screen", type: "screen_untrusted_text", column: 2, y: 40, config: { enabled: "true", max_quote_chars: 80 }, description: "Stage 3 · Rules-only guard on supplier text, before any model reads it." },
-    { id: "read", type: "read_spec_text", column: 2, y: 260, config: { method: "rules", max_model_parts: 0 } },
+    { id: "read", type: "read_spec_text", column: 2, y: 260, config: { method: "rules+model", max_model_parts: 0 } },
     { id: "match", type: "match_hard_specs", column: 2, y: 480, config: { rounding_dp: 6 }, description: "Stage 3 · Says which spec each rejected candidate fails." },
-    { id: "agent", type: "choose_substitute", column: 2, y: 700, config: { use_agent: "false", agent_scope: "unclear", max_steps: 8, budget_usd_per_event: 0.1, max_agent_events: 10 }, description: "Stage 4 · Confirms one substitute per event with evidence; unclear ones go to a person." },
+    { id: "agent", type: "choose_substitute", column: 2, y: 700, config: { use_agent: "true", agent_scope: "unclear", max_steps: 8, budget_usd_per_event: 0.1, max_agent_events: 10 }, description: "Stage 4 · Confirms one substitute per event with evidence; unclear ones go to a person." },
     { id: "approve", type: "substitute_approval", column: 3, y: 40, config: { approver: "Engineering change coordinator" } },
     { id: "rejected", type: "exception", column: 3, y: 280, title: "If the engineer rejects", description: "Back to Choose with the reason; the next qualifying part is offered." },
     { id: "plan", type: "plan_switchover", column: 4, y: 40, config: { margin_batches: 0, horizon_days: 90 }, description: "Stage 5 · The batch each affected line switches at, before day 1." },

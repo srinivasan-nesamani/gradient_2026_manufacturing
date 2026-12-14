@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from contract.manifest import load_manifest
+from contract.model import ModelError, make_model
 from usecase.run import ROOT, load_usecase, run_usecase
 
 USECASE_PATH = ROOT / "usecase" / "usecase.yaml"
@@ -98,6 +99,20 @@ def _data_dir(requested: str | None, default: str) -> Path:
     return path
 
 
+def _model_info() -> dict[str, Any]:
+    """The model a run would use, from the environment (.env): provider, model and budget.
+    Never a key or an endpoint. Building the client makes no call."""
+    try:
+        model = make_model()
+    except (ModelError, ValueError) as e:  # e.g. a missing key: the message names it, never a value
+        return {"configured": False, "error": str(e)}
+    except Exception as e:  # a missing SDK and the like
+        return {"configured": False, "error": f"{type(e).__name__}: {e}"}
+    if model is None:
+        return {"configured": False, "error": None}
+    return {"configured": True, "label": model.label, "budget_usd": model.budget.cap_usd, "error": None}
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     uc = _usecase()
@@ -106,6 +121,7 @@ def health() -> dict[str, Any]:
         "usecase": uc.name,
         "statement": uc.statement,
         "ready_blocks": [s.block for s in uc.steps if s.type == "block"],
+        "model": _model_info(),
     }
 
 
@@ -121,6 +137,7 @@ def usecase() -> dict[str, Any]:
         "data_ready": data_dir.is_dir() and any(data_dir.glob("*.csv")),
         "steps": [s.model_dump() for s in uc.steps],
         "results": uc.results,
+        "model": _model_info(),
     }
 
 
