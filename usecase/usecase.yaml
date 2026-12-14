@@ -93,6 +93,10 @@ steps:
   block: draft_purchase_order
   inputs: { events: $prepare.purchase_events, plant_quantities: $prepare.plant_quantities, approval_reference: "usecase:ok_to_switch" }
 
+- id: recommend_leftover_stock_reuse
+  block: recommend_leftover_stock_reuse
+  inputs: { events: $choose.events, switches: $check.switches }
+
 # What goes into results.json (make eval): record type -> a list output of a step.
 # Record types and id fields are the ones in your statement's answer key.
 results:

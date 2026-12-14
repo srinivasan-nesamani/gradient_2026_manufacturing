@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: recommend_leftover_stock_reuse
+version: 1.0.0
+description: >
+  Replays scenario zero with checked switch moves and recommends releasing
+  usable surplus after a source line switches. Reuses the exact old part to
+  cover a receiving batch's full shortfall while protecting source demand
+  and every batch that already ran in the replay.
+use_when:
+  - Checked switch records and the initial switch plan are available.
+  - Confirmed plant-to-plant routes can be supplied for cross-plant reuse.
+not_for:
+  - Executing transfers or changing switch plans.
+  - Pooling partial allocations from multiple source plants.
+inputs:
+  - name: events
+    type: list[ChosenEvent]
+    description: Block 8 event results, including the selected substitute and recertification flag.
+  - name: switches
+    type: list[SwitchRecord]
+    description: Block 11 checked switches and dated move history. Uses scenario zero.
+  - name: transfer_routes
+    type: list[TransferRoute]
+    description: Optional confirmed directed routes with from_plant_id, to_plant_id and nonnegative transit_days. Defaults to an empty list.
+outputs:
+  - name: recommendations
+    type: list[Recommendation]
+    description: Accepted allocations with batch and stock evidence, dates, whole units and inventory value.
+  - name: count
+    type: int
+    description: Number of accepted allocations.
+data_needed:
+  - kpi.switch_plan (event_id, line_id, switch_batch_no)
+  - kpi.batch_part_need (line_id, batch_no, part_id, base_need)
+  - clean.schedule (date, line_id, batch_no)
+  - clean.lines (line_id, plant_id)
+  - clean.stock (part_id, plant_id, on_hand, quality_hold_qty, on_order)
+  - clean.discontinuations (event_id, part_id, notice_date, last_delivery_date)
+  - clean.parts_catalogue (part_id, lead_time_days, unit_cost)
+  - clean.plants (plant_id) for validating supplied routes
+  - meta.json (as_of_date, params.recert_days when applicable)
+writes:
+  - kpi.leftover_reuse_recommendations
+needs_approval: false
+use_case_types:
+  - process_optimization
+settings: {}
