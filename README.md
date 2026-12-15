@@ -1,5 +1,9 @@
 # Gradient starter
 
+> **Statement 4 (Manufacturing) submission:** to deploy and run the solution in the
+> cloud, follow **[DEPLOY.md](DEPLOY.md)**. Results and decision:
+> `research/scorecard.md` (written by `make eval`) and `research/decision_note.md`.
+
 Build one use case as a chain of **blocks**. A block is a small, typed step with a
 manifest that says what it does, what it needs and what it changes. After the event
 the best blocks are plugged into the product as they are, so they must follow the
