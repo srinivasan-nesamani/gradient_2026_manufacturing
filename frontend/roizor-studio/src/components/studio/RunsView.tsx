@@ -1,12 +1,14 @@
 /*
- * Runs: every time the flow has run. Test runs walk it on sample data from Design; sandbox runs replay it on the
- * last few scheduled slots' real data once it's promoted, without sending or writing anything; live runs follow on
- * its schedule.
+ * Runs: every time the use case has run, all real.
  *
- * Laid out like Report (affectUI's Metrics Dashboard block, from free components): the stat cards are tabs – Test,
- * Sandbox, Live – and pick what the panel shows: how long each run took, what that means in plain words, and the
- * runs themselves. Under it, where the time goes in the latest test run, step by step, with the slowest step
- * called out and a way to go to it. With no runs yet there's one empty state – one line, one Start test run.
+ * - Studio runs: started with Run in this browser session (Design or here). With the Studio API up each runs
+ *   usecase.yaml for real; their step-by-step outputs are in the run panel.
+ * - Dry runs: the runner's records (runs/*.json) of runs that wrote nothing: make eval, make demo and the Studio's dry
+ *   runs. Normal runs: the records of runs that stopped at the approval and wrote approved drafts to outbox/.
+ *
+ * Laid out like Report (affectUI's Metrics Dashboard block): the stat cards are tabs and pick what the panel shows: how
+ * long each run took, what that means in plain words, and the runs themselves. Under it, where the time goes in the
+ * latest run, step by step, with the slowest step called out, then every run record.
  */
 import { useState } from "react";
 
@@ -15,24 +17,55 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { areaOf, kindOf } from "@/data/taxonomy";
+import { areaOf } from "@/data/taxonomy";
+import type { ApiRecordSummary } from "@/lib/api";
 import type { Graph } from "@/lib/flow";
 import { ActivityIcon, AlertIcon, ArrowRightIcon, FlaskIcon, PlayIcon, RocketIcon, ShieldCheckIcon } from "@/lib/icons";
-import { scheduleOf, stageOf } from "@/lib/lifecycle";
-import { sandboxRunsOf } from "@/lib/report";
 import type { Spec } from "@/lib/spec";
 import { fmtMs, type TestRun } from "@/lib/useTestRuns";
 import { Insight, SectionLabel, StatTabs, TileIcon, TrendChart, tabIdOf } from "./Dashboard";
 import { Icon } from "./Icon";
 import { RunRow } from "./RunPanel";
-import { RunRecords } from "./RunRecords";
+import { originOf, RunRecords, useRunRecords } from "./RunRecords";
 
-type Tab = "test" | "sandbox" | "live";
+type Tab = "test" | "dry" | "normal";
 
-const day = (d: Date) => d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+const when = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const pct = (a: number, b: number) => Math.round((Math.abs(a - b) / Math.max(1, b)) * 100);
+/** A record's run time: its steps' seconds, in ms */
+const msOf = (r: ApiRecordSummary) => Math.round(r.steps.reduce((t, s) => t + (s.seconds ?? 0), 0) * 1000);
 
-export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onReport, onManage }: {
+/** One kind of run record (dry or normal): a run-time chart, a plain-words line and the list */
+function RecordList({ records, empty, onReport }: { records: ApiRecordSummary[]; empty: { title: string; text: string }; onReport: () => void }) {
+  if (!records.length) return <EmptyState bare icon={FlaskIcon} title={empty.title} text={empty.text} />;
+  const oldest = records.slice().reverse();
+  const ok = records.filter((r) => r.status === "ok").length;
+  const avg = Math.round(records.reduce((t, r) => t + msOf(r), 0) / records.length);
+  const calls = records.reduce((t, r) => t + (r.total_model_calls ?? 0), 0);
+  const cost = records.reduce((t, r) => t + (r.total_cost_usd ?? 0), 0);
+  return (
+    <>
+      {records.length > 1 && <TrendChart name="Run time" series={oldest.map(msOf)} labels={oldest.map((r) => when(r.started_at))} fmt={fmtMs} type="bars" ariaLabel={`How long each of the ${records.length} runs took`} />}
+      <Insight>{`${records.length} runs, ${fmtMs(avg)} on average: ${ok} ok${records.length - ok ? `, ${records.length - ok} stopped or failed` : ""}. ${calls} model calls in all, $${cost.toFixed(4)}.`}</Insight>
+      <ul className="runpanel__list runsview__list">
+        {records.map((r) => (
+          <li key={r.file} className="runpanel__item">
+            {r.status === "ok" ? <Badge tone="success" dot>Ok</Badge> : r.status === "stopped" ? <Badge tone="warning" dot>Stopped</Badge> : <Badge tone="danger" dot>Failed</Badge>}
+            <span className="runpanel__name">{when(r.started_at)}</span>
+            <span className="muted small">{`${originOf(r)} · ${r.steps.length} steps · ${r.total_model_calls ?? 0} model calls · ${r.model}`}</span>
+            <span className="runs__grow" />
+            <span className="muted small mono runs__ms">{fmtMs(msOf(r))}</span>
+            <Button variant="secondary" size="sm" onClick={onReport}>
+              Report
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function RunsView({ spec, runs, running, onStart, onShowStep, onReport }: {
   spec: Spec;
   graph: Graph;
   runs: TestRun[];
@@ -45,20 +78,17 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
   const [tab, setTab] = useState<Tab>("test");
   const [opened, setOpened] = useState<Record<number, boolean>>({});
   const isOpen = (r: TestRun, i: number) => opened[r.n] ?? i === 0;
-  const stage = stageOf(spec);
-  const kind = kindOf(spec.kind);
   const area = areaOf(spec.area);
   const subject = area?.subjectAreas.find((x) => x.id === spec.subjects[0])?.name;
-  const sandbox = sandboxRunsOf(spec, graph, spec.sandboxAt);
-  const schedule = scheduleOf(graph);
+  const { up, records, error } = useRunRecords(runs.length);
+  const dry = (records ?? []).filter((r) => r.dry_run);
+  const normal = (records ?? []).filter((r) => !r.dry_run);
+  const okOf = (rs: ApiRecordSummary[]) => rs.filter((r) => r.status === "ok").length;
 
   // Oldest first, for the chart
   const finished = runs.filter((r) => r.status !== "running" && r.ms != null).slice().reverse();
   const clean = finished.filter((r) => r.status === "passed").length;
   const avg = finished.length ? Math.round(finished.reduce((t, r) => t + (r.ms ?? 0), 0) / finished.length) : null;
-  const held = sandbox.filter((r) => r.status === "held").length;
-  const waiting = sandbox.filter((r) => r.status === "waiting").length;
-  const sbxAvg = sandbox.length ? Math.round(sandbox.reduce((t, r) => t + r.ms, 0) / sandbox.length) : null;
   const panelId = "runs-panel";
 
   /** The latest finished test run, step by step: where its time went */
@@ -115,30 +145,38 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
                   <span className="muted small">{avg != null ? `${fmtMs(avg)} on average` : ""}</span>
                 </>
               ) : (
-                <span className="muted small">None yet – sample data</span>
+                <span className="muted small">None in this session yet</span>
               ),
             },
             {
-              id: "sandbox",
-              label: "Sandbox runs",
+              id: "dry",
+              label: "Dry runs",
               icon: ShieldCheckIcon,
-              value: String(sandbox.length),
-              spark: sandbox.map((r) => r.ms),
-              note: sandbox.length ? (
+              value: records ? String(dry.length) : "–",
+              spark: dry.slice().reverse().map(msOf),
+              note: dry.length ? (
                 <>
-                  <Badge tone={held ? "warning" : "success"}>{held ? `${held} held back` : "None held back"}</Badge>
-                  <span className="muted small">Real data, nothing sent</span>
+                  <Badge tone={okOf(dry) === dry.length ? "success" : "warning"}>{`${okOf(dry)} of ${dry.length} ok`}</Badge>
+                  <span className="muted small">Nothing written</span>
                 </>
               ) : (
-                <span className="muted small">Not promoted yet</span>
+                <span className="muted small">{up ? "make eval, make demo, Studio dry runs" : "Needs the Studio API"}</span>
               ),
             },
             {
-              id: "live",
-              label: "Live runs",
+              id: "normal",
+              label: "Normal runs",
               icon: RocketIcon,
-              value: stage === "live" ? (spec.paused ? "Paused" : "On") : "Not live",
-              note: <span className="muted small">{stage === "live" ? (schedule ?? "No schedule on the trigger") : "Goes live from Manage"}</span>,
+              value: records ? String(normal.length) : "–",
+              spark: normal.slice().reverse().map(msOf),
+              note: normal.length ? (
+                <>
+                  <Badge tone={okOf(normal) === normal.length ? "success" : "warning"}>{`${okOf(normal)} of ${normal.length} ok`}</Badge>
+                  <span className="muted small">Approved drafts to outbox/</span>
+                </>
+              ) : (
+                <span className="muted small">None yet: switch Run to Normal run</span>
+              ),
             },
           ]}
         />
@@ -146,7 +184,7 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
         <Card className="report__trend" id={panelId} role="tabpanel" aria-labelledby={tabIdOf(panelId, tab)}>
           {tab === "test" && (
             <>
-              <CardHeader icon={<TileIcon icon={FlaskIcon} active />} title="Studio runs" description="Started with Run, on Design or here. With the Studio API up, each runs usecase.yaml for real (a dry run); otherwise it walks the flow on the sample payload." titleAs="h2" />
+              <CardHeader icon={<TileIcon icon={FlaskIcon} active />} title="Studio runs" description="Started with Run in this browser session, on Design or here. Each runs usecase.yaml for real through the Studio API; open a run for each step's output. Every one is also kept under Dry runs or Normal runs." titleAs="h2" />
               <CardContent className="report__trend-body">
                 {finished.length > 0 && (
                   <>
@@ -176,74 +214,34 @@ export function RunsView({ spec, graph, runs, running, onStart, onShowStep, onRe
             </>
           )}
 
-          {tab === "sandbox" && (
+          {(tab === "dry" || tab === "normal") && (
             <>
               <CardHeader
-                icon={<TileIcon icon={ShieldCheckIcon} active />}
-                title="Sandbox runs"
-                description={`The last scheduled slots replayed on real data. Nothing is sent${kind.changesSystem ? " or written" : ""}; each run shows what it would have done.`}
+                icon={<TileIcon icon={tab === "dry" ? ShieldCheckIcon : RocketIcon} active />}
+                title={tab === "dry" ? "Dry runs" : "Normal runs"}
+                description={
+                  tab === "dry"
+                    ? "The runner's records (runs/*.json) of runs that wrote nothing: make eval, make demo and the Studio's dry runs. Approvals are recorded pending; drafts are planned, never written."
+                    : "The runner's records of normal runs: each stopped at the approval step, and wrote the approved change notices and purchase orders to outbox/ (never sent)."
+                }
                 titleAs="h2"
               />
               <CardContent className="report__trend-body">
-                {sandbox.length ? (
-                  <>
-                    {sandbox.length > 1 && <TrendChart name="Run time" series={sandbox.map((r) => r.ms)} labels={sandbox.map((r) => day(r.slot))} fmt={fmtMs} type="bars" ariaLabel={`How long each of the ${sandbox.length} sandbox runs took`} />}
-                    <Insight>
-                      {`${sandbox.length} replays, ${sbxAvg != null ? `${fmtMs(sbxAvg)} on average` : ""}: ${sandbox.length - held - waiting} passed${held ? `, ${held} held back by a check` : ""}${waiting ? `, ${waiting} waiting for approval` : ""}. Nothing left the sandbox.`}
-                    </Insight>
-                    <ul className="runpanel__list runsview__list">
-                      {sandbox.map((r) => (
-                        <li key={r.id} className="runpanel__item">
-                          {r.status === "held" ? <Badge tone="warning" dot>Held back</Badge> : r.status === "waiting" ? <Badge tone="info" dot>For approval</Badge> : <Badge tone="success" dot>Passed</Badge>}
-                          <span className="runpanel__name">{`${day(r.slot)} slot`}</span>
-                          <span className="muted small">{r.note}</span>
-                          <span className="runs__grow" />
-                          <span className="muted small mono runs__ms">{fmtMs(r.ms)}</span>
-                          <Button variant="secondary" size="sm" onClick={onReport}>
-                            Report
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
+                {!up ? (
+                  <Insight>Start the Studio API (make studio-api): the run records come from it.</Insight>
+                ) : error ? (
+                  <p className="small runs__err">{error}</p>
+                ) : !records ? (
+                  <p className="small muted">Loading the run records…</p>
                 ) : (
-                  <EmptyState
-                    bare
-                    icon={FlaskIcon}
-                    title="No sandbox runs yet"
-                    text="Promote it to the sandbox in Manage: it replays the last six scheduled runs on real data, safely."
-                    action={
-                      <Button variant="secondary" size="sm" onClick={onManage}>
-                        Go to Manage
-                      </Button>
+                  <RecordList
+                    records={tab === "dry" ? dry : normal}
+                    empty={
+                      tab === "dry"
+                        ? { title: "No dry runs yet", text: "Run make eval or make demo, or Run here with Dry run selected." }
+                        : { title: "No normal runs yet", text: "Pick Normal run next to Run on Design: the run stops at the approval and asks here, then writes the approved drafts to outbox/." }
                     }
-                  />
-                )}
-              </CardContent>
-            </>
-          )}
-
-          {tab === "live" && (
-            <>
-              <CardHeader icon={<TileIcon icon={RocketIcon} active />} title="Live runs" description="Real data on the trigger's schedule; each run sends its report." titleAs="h2" />
-              <CardContent className="report__trend-body">
-                {stage === "live" ? (
-                  <Insight>
-                    {spec.paused
-                      ? "It's live but paused: no runs until you resume it in Manage."
-                      : `It runs ${schedule ? schedule.toLowerCase() : "on its trigger's schedule"}. The first live run will show here, with its report.`}
-                  </Insight>
-                ) : (
-                  <EmptyState
-                    bare
-                    icon={RocketIcon}
-                    title="Not live yet"
-                    text="Once it's live, each scheduled run shows here with its report."
-                    action={
-                      <Button variant="secondary" size="sm" onClick={onManage}>
-                        Go to Manage
-                      </Button>
-                    }
+                    onReport={onReport}
                   />
                 )}
               </CardContent>

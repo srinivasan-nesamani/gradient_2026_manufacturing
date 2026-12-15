@@ -9,8 +9,9 @@
     {
       "name": "studio-api",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "demo.api"],
-      "port": 8000
+      "runtimeArgs": ["-m", "demo.api", "--reload"],
+      "port": 8000,
+      "autoPort": false
     },
     {
       "name": "studio-api-8011",

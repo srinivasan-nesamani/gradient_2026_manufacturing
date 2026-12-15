@@ -313,6 +313,17 @@ def switches_rows(
                 "zero_pairs": r.zero_pairs,
                 "pairs": r.pairs,
                 "zero_share": r.zero_share,
+                # Each scenario's own figures, in scenario order: the Studio's Report charts them
+                "scenarios": [
+                    {
+                        "scenario_id": s,
+                        "scrap": float(r.per_scenario[s][0]),
+                        "hours": r.per_scenario[s][1],
+                        "pairs": r.per_scenario_pairs.get(s, (0, 0))[0],
+                        "zero_pairs": r.per_scenario_pairs.get(s, (0, 0))[1],
+                    }
+                    for s in sorted(r.per_scenario)
+                ],
             }
             for method, label, r in methods
         ]

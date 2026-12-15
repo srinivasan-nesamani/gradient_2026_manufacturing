@@ -7,12 +7,15 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { api, useBackend, type ApiRecordSummary } from "@/lib/api";
+
+// useRunRecords and originOf are shared with RunsView: one fetch rule, one wording
 import { HistoryIcon } from "@/lib/icons";
 import { SectionLabel, TileIcon } from "./Dashboard";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function RunRecords({ refresh }: { refresh: number }) {
+/** The runner's records (runs/*.json, newest first), fetched again after each run */
+export function useRunRecords(refresh: number) {
   const b = useBackend();
   const [records, setRecords] = useState<ApiRecordSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,10 +23,22 @@ export function RunRecords({ refresh }: { refresh: number }) {
     if (b.state !== "up") return;
     api
       .runs()
-      .then((r) => setRecords(r.records))
+      .then((r) => {
+        setRecords(r.records);
+        setError(null);
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [b.state, refresh, b.lastJob]);
-  if (b.state !== "up") return null;
+  return { up: b.state === "up", records, error };
+}
+
+/** Where a record came from, from how it ran */
+export const originOf = (r: ApiRecordSummary) =>
+  !r.dry_run ? (r.status === "ok" ? "normal run · approved drafts to outbox/" : `normal run · ${r.status}: nothing past the approval`) : r.unattended ? "make eval or a Studio dry run" : "make demo";
+
+export function RunRecords({ refresh }: { refresh: number }) {
+  const { up, records, error } = useRunRecords(refresh);
+  if (!up) return null;
   return (
     <section aria-labelledby="runs-records">
       <SectionLabel id="runs-records" aside="runs/*.json, newest first: make demo, make eval and Studio runs">
@@ -57,7 +72,7 @@ export function RunRecords({ refresh }: { refresh: number }) {
                       <Badge tone={r.status === "ok" ? "success" : r.status === "failed" ? "danger" : "warning"} dot>
                         {r.status}
                       </Badge>
-                      <span className="muted small eco-sub">{r.dry_run ? "dry run" : "live"}</span>
+                      <span className="muted small eco-sub">{originOf(r)}</span>
                     </td>
                     <td>
                       <span className="eco-chips">

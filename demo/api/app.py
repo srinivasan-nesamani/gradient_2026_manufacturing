@@ -727,6 +727,8 @@ def runs(limit: int = 30) -> dict[str, Any]:
                 "finished_at": r.get("finished_at"),
                 "status": r.get("status"),
                 "dry_run": r.get("dry_run"),
+                # make eval and the Studio's dry runs never wait for input; make demo can
+                "unattended": r.get("unattended", False),
                 "model": r.get("model"),
                 "steps": [
                     {

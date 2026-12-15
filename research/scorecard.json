@@ -1,7 +1,7 @@
 {
   "data_dir": "data/out",
-  "generated_at": "2026-12-15T10:34:34+00:00",
-  "run_id": "2026-12-15T10-33-59-053699Z",
+  "generated_at": "2026-12-15T12:31:07+00:00",
+  "run_id": "2026-12-15T12-30-19-911473Z",
   "run_status": "ok",
   "error": null,
   "has_results": true,
@@ -10,7 +10,7 @@
   "seed": 410,
   "cost_usd": 0.0,
   "model_calls": 0,
-  "runtime_s": 35.302,
+  "runtime_s": 50.625,
   "substitutes": {
     "right": 10,
     "total": 10,
@@ -171,7 +171,359 @@
       "hours": 7412,
       "zero_pairs": 297,
       "pairs": 600,
-      "zero_share": 0.495
+      "zero_share": 0.495,
+      "scenarios": [
+        {
+          "scenario_id": 0,
+          "scrap": 8923629.1,
+          "hours": 136,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 1,
+          "scrap": 8696441.98,
+          "hours": 212,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 2,
+          "scrap": 9023740.04,
+          "hours": 144,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 3,
+          "scrap": 8574931.8,
+          "hours": 208,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 4,
+          "scrap": 7146972.87,
+          "hours": 124,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 5,
+          "scrap": 6960812.54,
+          "hours": 52,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 6,
+          "scrap": 7285541.94,
+          "hours": 14,
+          "pairs": 12,
+          "zero_pairs": 10
+        },
+        {
+          "scenario_id": 7,
+          "scrap": 8808197.19,
+          "hours": 216,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 8,
+          "scrap": 8595610.6,
+          "hours": 264,
+          "pairs": 12,
+          "zero_pairs": 3
+        },
+        {
+          "scenario_id": 9,
+          "scrap": 8724694.53,
+          "hours": 130,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 10,
+          "scrap": 6955152.25,
+          "hours": 64,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 11,
+          "scrap": 8441787.4,
+          "hours": 168,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 12,
+          "scrap": 8663235.4,
+          "hours": 224,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 13,
+          "scrap": 9095745.2,
+          "hours": 106,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 14,
+          "scrap": 7058595.79,
+          "hours": 70,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 15,
+          "scrap": 8998053.86,
+          "hours": 144,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 16,
+          "scrap": 8485664.96,
+          "hours": 210,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 17,
+          "scrap": 8727380.1,
+          "hours": 192,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 18,
+          "scrap": 7194495.17,
+          "hours": 14,
+          "pairs": 12,
+          "zero_pairs": 10
+        },
+        {
+          "scenario_id": 19,
+          "scrap": 8408487.15,
+          "hours": 290,
+          "pairs": 12,
+          "zero_pairs": 2
+        },
+        {
+          "scenario_id": 20,
+          "scrap": 8624172.0,
+          "hours": 162,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 21,
+          "scrap": 8205182.63,
+          "hours": 186,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 22,
+          "scrap": 8734346.55,
+          "hours": 246,
+          "pairs": 12,
+          "zero_pairs": 3
+        },
+        {
+          "scenario_id": 23,
+          "scrap": 7555970.48,
+          "hours": 58,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 24,
+          "scrap": 8203970.27,
+          "hours": 286,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 25,
+          "scrap": 6979317.37,
+          "hours": 74,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 26,
+          "scrap": 8718713.09,
+          "hours": 156,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 27,
+          "scrap": 6944595.35,
+          "hours": 44,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 28,
+          "scrap": 6842577.8,
+          "hours": 50,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 29,
+          "scrap": 7923774.93,
+          "hours": 256,
+          "pairs": 12,
+          "zero_pairs": 3
+        },
+        {
+          "scenario_id": 30,
+          "scrap": 8599662.56,
+          "hours": 186,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 31,
+          "scrap": 8602589.76,
+          "hours": 162,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 32,
+          "scrap": 6945667.97,
+          "hours": 38,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 33,
+          "scrap": 8588178.21,
+          "hours": 156,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 34,
+          "scrap": 8559484.06,
+          "hours": 236,
+          "pairs": 12,
+          "zero_pairs": 3
+        },
+        {
+          "scenario_id": 35,
+          "scrap": 9015224.4,
+          "hours": 124,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 36,
+          "scrap": 8639973.93,
+          "hours": 234,
+          "pairs": 12,
+          "zero_pairs": 4
+        },
+        {
+          "scenario_id": 37,
+          "scrap": 7048828.46,
+          "hours": 64,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 38,
+          "scrap": 8876817.37,
+          "hours": 168,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 39,
+          "scrap": 7212936.8,
+          "hours": 32,
+          "pairs": 12,
+          "zero_pairs": 9
+        },
+        {
+          "scenario_id": 40,
+          "scrap": 8592447.81,
+          "hours": 184,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 41,
+          "scrap": 8920289.09,
+          "hours": 124,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 42,
+          "scrap": 8789031.33,
+          "hours": 162,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 43,
+          "scrap": 9014033.87,
+          "hours": 130,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 44,
+          "scrap": 8618131.29,
+          "hours": 200,
+          "pairs": 12,
+          "zero_pairs": 4
+        },
+        {
+          "scenario_id": 45,
+          "scrap": 6810703.55,
+          "hours": 34,
+          "pairs": 12,
+          "zero_pairs": 9
+        },
+        {
+          "scenario_id": 46,
+          "scrap": 7370033.62,
+          "hours": 46,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 47,
+          "scrap": 8394065.94,
+          "hours": 206,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 48,
+          "scrap": 8621281.7,
+          "hours": 168,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 49,
+          "scrap": 8562010.77,
+          "hours": 258,
+          "pairs": 12,
+          "zero_pairs": 2
+        }
+      ]
     },
     {
       "id": "plan_once",
@@ -181,7 +533,359 @@
       "hours": 4142,
       "zero_pairs": 313,
       "pairs": 600,
-      "zero_share": 0.5216666666666666
+      "zero_share": 0.5216666666666666,
+      "scenarios": [
+        {
+          "scenario_id": 0,
+          "scrap": 495862.11,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 1,
+          "scrap": 765958.5,
+          "hours": 144,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 2,
+          "scrap": 954615.26,
+          "hours": 24,
+          "pairs": 12,
+          "zero_pairs": 9
+        },
+        {
+          "scenario_id": 3,
+          "scrap": 805079.89,
+          "hours": 166,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 4,
+          "scrap": 1514923.11,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 5,
+          "scrap": 3513664.27,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 6,
+          "scrap": 4413603.83,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 7,
+          "scrap": 837285.7,
+          "hours": 46,
+          "pairs": 12,
+          "zero_pairs": 7
+        },
+        {
+          "scenario_id": 8,
+          "scrap": 810111.87,
+          "hours": 190,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 9,
+          "scrap": 1300487.02,
+          "hours": 20,
+          "pairs": 12,
+          "zero_pairs": 10
+        },
+        {
+          "scenario_id": 10,
+          "scrap": 2549485.74,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 11,
+          "scrap": 550246.92,
+          "hours": 122,
+          "pairs": 12,
+          "zero_pairs": 2
+        },
+        {
+          "scenario_id": 12,
+          "scrap": 560724.54,
+          "hours": 204,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 13,
+          "scrap": 1236297.95,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 14,
+          "scrap": 2341674.7,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 15,
+          "scrap": 643450.84,
+          "hours": 48,
+          "pairs": 12,
+          "zero_pairs": 6
+        },
+        {
+          "scenario_id": 16,
+          "scrap": 534952.09,
+          "hours": 176,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 17,
+          "scrap": 936673.85,
+          "hours": 170,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 18,
+          "scrap": 3950976.07,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 19,
+          "scrap": 783024.76,
+          "hours": 256,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 20,
+          "scrap": 726082.54,
+          "hours": 68,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 21,
+          "scrap": 893741.27,
+          "hours": 164,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 22,
+          "scrap": 809352.73,
+          "hours": 144,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 23,
+          "scrap": 2919535.05,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 24,
+          "scrap": 719230.45,
+          "hours": 234,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 25,
+          "scrap": 2236239.03,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 26,
+          "scrap": 790006.11,
+          "hours": 86,
+          "pairs": 12,
+          "zero_pairs": 4
+        },
+        {
+          "scenario_id": 27,
+          "scrap": 2769391.14,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 28,
+          "scrap": 2388219.25,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 29,
+          "scrap": 533612.33,
+          "hours": 254,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 30,
+          "scrap": 818813.91,
+          "hours": 140,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 31,
+          "scrap": 579769.44,
+          "hours": 126,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 32,
+          "scrap": 3699274.67,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 33,
+          "scrap": 545199.82,
+          "hours": 70,
+          "pairs": 12,
+          "zero_pairs": 4
+        },
+        {
+          "scenario_id": 34,
+          "scrap": 326770.01,
+          "hours": 220,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 35,
+          "scrap": 1113288.36,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 36,
+          "scrap": 827867.42,
+          "hours": 180,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 37,
+          "scrap": 2788592.96,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 38,
+          "scrap": 662188.37,
+          "hours": 94,
+          "pairs": 12,
+          "zero_pairs": 2
+        },
+        {
+          "scenario_id": 39,
+          "scrap": 3441425.25,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 40,
+          "scrap": 848014.15,
+          "hours": 62,
+          "pairs": 12,
+          "zero_pairs": 5
+        },
+        {
+          "scenario_id": 41,
+          "scrap": 873104.82,
+          "hours": 26,
+          "pairs": 12,
+          "zero_pairs": 10
+        },
+        {
+          "scenario_id": 42,
+          "scrap": 904879.62,
+          "hours": 102,
+          "pairs": 12,
+          "zero_pairs": 3
+        },
+        {
+          "scenario_id": 43,
+          "scrap": 1118693.02,
+          "hours": 30,
+          "pairs": 12,
+          "zero_pairs": 8
+        },
+        {
+          "scenario_id": 44,
+          "scrap": 769961.79,
+          "hours": 120,
+          "pairs": 12,
+          "zero_pairs": 2
+        },
+        {
+          "scenario_id": 45,
+          "scrap": 3405512.15,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 46,
+          "scrap": 2783771.01,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 47,
+          "scrap": 773098.01,
+          "hours": 144,
+          "pairs": 12,
+          "zero_pairs": 1
+        },
+        {
+          "scenario_id": 48,
+          "scrap": 916412.48,
+          "hours": 82,
+          "pairs": 12,
+          "zero_pairs": 3
+        },
+        {
+          "scenario_id": 49,
+          "scrap": 771070.36,
+          "hours": 230,
+          "pairs": 12,
+          "zero_pairs": 1
+        }
+      ]
     },
     {
       "id": "replan_daily",
@@ -191,7 +895,359 @@
       "hours": 0,
       "zero_pairs": 600,
       "pairs": 600,
-      "zero_share": 1.0
+      "zero_share": 1.0,
+      "scenarios": [
+        {
+          "scenario_id": 0,
+          "scrap": 495862.11,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 1,
+          "scrap": 782008.82,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 2,
+          "scrap": 492290.11,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 3,
+          "scrap": 805079.89,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 4,
+          "scrap": 839342.47,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 5,
+          "scrap": 877146.77,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 6,
+          "scrap": 938150.43,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 7,
+          "scrap": 763956.84,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 8,
+          "scrap": 887985.36,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 9,
+          "scrap": 1032979.72,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 10,
+          "scrap": 873773.06,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 11,
+          "scrap": 796347.22,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 12,
+          "scrap": 760599.92,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 13,
+          "scrap": 919925.44,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 14,
+          "scrap": 1127966.21,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 15,
+          "scrap": 722723.22,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 16,
+          "scrap": 1063799.41,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 17,
+          "scrap": 961146.63,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 18,
+          "scrap": 795122.05,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 19,
+          "scrap": 931846.16,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 20,
+          "scrap": 871691.02,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 21,
+          "scrap": 893741.27,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 22,
+          "scrap": 961057.05,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 23,
+          "scrap": 929788.34,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 24,
+          "scrap": 850496.07,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 25,
+          "scrap": 734153.27,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 26,
+          "scrap": 806123.51,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 27,
+          "scrap": 910066.21,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 28,
+          "scrap": 800908.8,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 29,
+          "scrap": 533612.33,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 30,
+          "scrap": 818813.91,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 31,
+          "scrap": 802749.54,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 32,
+          "scrap": 948688.73,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 33,
+          "scrap": 711931.15,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 34,
+          "scrap": 558183.57,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 35,
+          "scrap": 821531.49,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 36,
+          "scrap": 1012144.54,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 37,
+          "scrap": 986913.27,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 38,
+          "scrap": 953789.33,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 39,
+          "scrap": 849532.41,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 40,
+          "scrap": 872979.07,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 41,
+          "scrap": 968184.12,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 42,
+          "scrap": 1195524.46,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 43,
+          "scrap": 933836.76,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 44,
+          "scrap": 769961.79,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 45,
+          "scrap": 697290.74,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 46,
+          "scrap": 790046.36,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 47,
+          "scrap": 794050.63,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 48,
+          "scrap": 1045074.97,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        },
+        {
+          "scenario_id": 49,
+          "scrap": 853767.32,
+          "hours": 0,
+          "pairs": 12,
+          "zero_pairs": 12
+        }
+      ]
     }
   ]
 }

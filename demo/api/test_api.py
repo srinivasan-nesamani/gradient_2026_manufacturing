@@ -138,7 +138,10 @@ def test_a_dry_run_runs_every_ready_step_and_returns_its_outputs() -> None:
     assert detail["plan"]["switch_batch_no"] == first["switch_batch_no"]
     assert len(detail["switches"]) == first["scenarios"] == len(detail["finals"])
     assert len(view["outputs"]["notices"]["notices"]) == len(lines)
-    assert view["run_id"] in {r["run_id"] for r in client.get("/api/runs").json()["records"]}
+    records = {r["run_id"]: r for r in client.get("/api/runs").json()["records"]}
+    assert view["run_id"] in records
+    # A Studio dry run never waits for input: the Runs page files it under Dry runs
+    assert records[view["run_id"]]["dry_run"] is True and records[view["run_id"]]["unattended"] is True
     assert client.get(f"/api/records/{view['run_id']}").json()["status"] == "ok"
     # After a page reload the Studio asks for the newest run again, in full
     latest = client.get("/api/runs/latest").json()["job"]

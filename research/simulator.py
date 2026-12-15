@@ -54,6 +54,8 @@ class ReplayResult:
     pairs: int = 0
     zero_pairs: int = 0
     per_scenario: dict[int, tuple[Decimal, int]] = field(default_factory=dict)
+    # (scenario x line pairs, of them with zero stoppage) per scenario
+    per_scenario_pairs: dict[int, tuple[int, int]] = field(default_factory=dict)
     computed: list[int] = field(default_factory=list)  # replayed now, not restored
     restored: list[int] = field(default_factory=list)  # taken from a checkpoint
 
@@ -71,6 +73,7 @@ class ReplayResult:
 
     def add(self, s: int, scrap: Decimal, hours: int, pairs: int, zero: int) -> None:
         self.per_scenario[s] = (scrap, hours)
+        self.per_scenario_pairs[s] = (pairs, zero)
         self.scrap += scrap
         self.hours += hours
         self.pairs += pairs
