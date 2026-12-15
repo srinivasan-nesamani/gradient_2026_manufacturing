@@ -35,12 +35,17 @@ h1, h2, h3, h4 { margin: 0; }
 }
 
 .app-header {
-  /* The tabs sit in the middle; when the logo and the use case's name need more than half the room, that side
-     takes it rather than cutting the name short, and the tabs move over a little */
-  display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
-  height: 52px; padding: 0 12px 0 16px;
+  /* The actions on the right always keep their full width, and the tabs sit in the room between the two ends. When
+     everything doesn't fit, the left side gives way: the use case's name and the API and model badges shorten
+     together, with "…" (the badges' full text stays in their tooltip) */
+  display: grid; grid-template-columns: minmax(0, max-content) auto max-content; justify-content: space-between;
+  align-items: center; gap: 16px; height: 52px; padding: 0 12px 0 16px;
 }
 .app-header__start, .app-header__end { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; }
+.app-header__start { overflow: hidden; }
+.app-header__start > .app-header__status { flex: 0 1 auto; min-width: 32px; overflow: hidden; }
+.app-header__status .ui-bdg__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header__start > .usecase-name { flex: 0 1 auto; min-width: 160px; }
 .app-header__end { justify-content: flex-end; gap: 4px; }
 .app-header__brand { display: inline-flex; align-items: center; gap: 8px; flex: none; text-decoration: none; }
 .app-header__sep { height: 20px; align-self: center; }
@@ -105,7 +110,7 @@ h1, h2, h3, h4 { margin: 0; }
 
 /* Narrow (or zoomed in): the top bar takes two rows – the name and the actions, then the modes – and the name
    shortens instead of running into the buttons */
-@media (max-width: 1100px) {
+@media (max-width: 1360px) {
   .app-header { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; height: auto; row-gap: 6px; padding-block: 8px; }
   .app-header > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
   .app-header__start { min-width: 0; overflow: hidden; }
@@ -1306,3 +1311,5 @@ h1, h2, h3, h4 { margin: 0; }
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 .approval-dock .runs__approval { margin: 0; }
+/* Under the two-row header (see .app-header's narrow layout) */
+@media (max-width: 1360px) { .approval-dock { top: 126px; max-height: calc(100vh - 224px); } }

@@ -193,11 +193,11 @@ function BackendBadge() {
   if (b.state === "checking") return null;
   const ready = Object.keys(b.blocks);
   return b.state === "up" ? (
-    <Badge tone="purple" dot title={`Studio API connected · usecase.yaml runs ${ready.join(", ")} · Run is a real dry run`}>
+    <Badge tone="purple" dot className="app-header__status" title={`Studio API connected · usecase.yaml runs ${ready.join(", ")} · Run is a real dry run`}>
       {`API · ${ready.length} block${ready.length === 1 ? "" : "s"} ready`}
     </Badge>
   ) : (
-    <Badge title={`The Studio API isn't running (${b.error ?? "no answer"}). Start it with: make studio-api. Until then the Studio uses sample data.`}>API offline · sample data</Badge>
+    <Badge className="app-header__status" title={`The Studio API isn't running (${b.error ?? "no answer"}). Start it with: make studio-api. Until then the Studio uses sample data.`}>API offline · sample data</Badge>
   );
 }
 
@@ -208,13 +208,14 @@ function ModelBadge() {
   const m = b.usecase.model;
   if (m.configured)
     return (
-      <Badge tone="success" dot title={`Runs call ${m.label} (from .env), up to USD ${m.budget_usd?.toFixed(2)} a run. The code re-checks every answer.`}>
+      <Badge tone="success" dot className="app-header__status" title={`Runs call ${m.label} (from .env), up to USD ${m.budget_usd?.toFixed(2)} a run. The code re-checks every answer.`}>
         {`Model · ${m.label}`}
       </Badge>
     );
   return (
     <Badge
       tone="warning"
+      className="app-header__status"
       dot
       title={m.error ? `The model in .env can't be used: ${m.error}` : "MODEL_PROVIDER isn't set in .env: the AI steps fall back to rules and code. Set it, then restart the API."}
     >
