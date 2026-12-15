@@ -51,13 +51,90 @@ from research.simulator import (
     plan_from_switches,
     substitutes_from_key,
 )
+from research.techniques import Measured, run_techniques
 from research.tools.statement4_scores import score_events
 from usecase.run import ROOT, RunResult, run_usecase
 
 USECASE = ROOT / "usecase" / "usecase.yaml"
 RESULTS = ROOT / "research" / "results.json"
 SCORECARD = ROOT / "research" / "scorecard.md"
+# Techniques section (handbook §7): where each technique lives and its measured
+# with/without result, read at eval time from the "**In short:**" line that each
+# research script writes into its results.md. Rerun a research script, then
+# `make eval`, and the scorecard shows the new numbers.
+# (id, technique, where it lives, results.md under research/ or "")
+TECHNIQUES: list[tuple[str, str, str, str]] = [
+    ("R1", "structured output, validated + repaired", "block 6 read_spec_text", ""),
+    (
+        "R2",
+        "labelled test set + methods compared",
+        "answer key; research table above; block 9 and 10 research",
+        "block_10/replan/results.md",
+    ),
+    (
+        "R3",
+        "agent loop with tools and stop conditions",
+        "block 8 choose_substitute (hard test set)",
+        "block_8/agent/results.md",
+    ),
+    (
+        "R3",
+        "without the agent, after Fix 9 (a cheaper unread part goes to a person)",
+        "block 8 choose_substitute, variant A rerun (free)",
+        "block_8/agent/results_A_after_fix9.md",
+    ),
+    (
+        "R3",
+        "with the agent, after Fix 4 (readings as quotes, checked by code), 8 turns",
+        "block 8 choose_substitute, variant C, 2 runs (paid)",
+        "block_8/agent/results_C_after_fix4.md",
+    ),
+    (
+        "R3",
+        "with the agent, after Fix 4, max_steps 10 (usecase.yaml)",
+        "block 8 choose_substitute, variant C, 2 runs (paid)",
+        "block_8/agent/results_C_after_fix4_steps10.md",
+    ),
+    (
+        "R4",
+        "knowledge graph via a tool + raw/clean/kpi layers",
+        "blocks 1-4; block 8 tool trace_where_used",
+        "",
+    ),
+    (
+        "R5",
+        "approval step + limits",
+        "step ok_to_switch; block 11 check_switch_limits",
+        "block_11/attacks/results.md",
+    ),
+    ("R6", "scorecard written by make eval", "this file", ""),
+    (
+        "O1",
+        "prompt-injection tests and guardrails",
+        "block 5 screen_untrusted_text (setting enabled)",
+        "block_5/attacks/results.md",
+    ),
+    (
+        "O2",
+        "permissions and hooks around tool calls",
+        "block 11 + runner approval gate",
+        "block_11/attacks/results.md",
+    ),
+    (
+        "O3",
+        "durable workflow that survives a restart",
+        "eval replay checkpoints",
+        "eval_checkpoints/results.md",
+    ),
+    (
+        "O4",
+        "tracing with cost and latency per step",
+        "run record per step; agent trace in block 8",
+        "block_8/agent/results.md",
+    ),
+]
 CHECKPOINTS = ROOT / "research" / ".checkpoints"
+RESEARCH = ROOT / "research"
 
 # Id fields per record type: the ones your statement page names under "Answer key"
 # (for example {"deductions": ["deduction_id"]}). Records are paired on these, the
@@ -87,6 +164,13 @@ def main() -> None:
         "--no-checkpoint",
         action="store_true",
         help="replay every scenario again (no durable checkpoints)",
+    )
+    parser.add_argument(
+        "--techniques",
+        choices=["auto", "free", "off"],
+        default="auto",
+        help="measure the techniques on this data: auto = free ones, plus the "
+        "model ones when MODEL_PROVIDER is set; free = no model; off = none",
     )
     args = parser.parse_args()
     data_dir = args.data_dir.resolve()
@@ -218,13 +302,85 @@ def main() -> None:
                 checkpoints,
                 card,
             )
+    if data_dir.exists():
+        lines += measured_rows(run_techniques(data_dir, args.techniques), shown)
+    lines += techniques_rows(run)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    args.out.with_suffix(".json").write_text(
-        json.dumps(card, indent=2) + "\n", encoding="utf-8"
+    print(f"wrote {args.out}")
+    # The same scorecard as JSON, for a UI: summary bullets, then each section's
+    # notes and tables (rows keyed by the table's header).
+    json_out = args.out.with_suffix(".json")
+    json_out.write_text(
+        json.dumps(scorecard_json(lines), indent=1) + "\n", encoding="utf-8"
     )
-    print(f"wrote {args.out} and {args.out.with_suffix('.json').name}")
+    print(f"wrote {json_out}")
     if run.record.status == "failed":
         raise SystemExit(1)
+
+
+def measured_rows(rows: list[Measured], data: object) -> list[str]:
+    """The techniques measured with and without on this eval's data folder."""
+    if not rows:
+        return []
+    out = [
+        "",
+        f"## Techniques measured on this data (`{data}`)",
+        "",
+        "Test sets built from this data folder by research/techniques.py, each "
+        "measured with and without the technique; the result is the `In short` "
+        "line of its report under research/.techniques/.",
+        "",
+        "| Id | Technique | Test set | Result (with vs without) | Seconds |",
+        "|---|---|---|---|---|",
+    ]
+    out += [
+        f"| {r.id} | {r.technique} | {r.test_set} | {r.result.replace('|', '/')} "
+        f"| {r.seconds:.0f} |"
+        for r in rows
+    ]
+    return out
+
+
+def _cells(row: str) -> list[str]:
+    """Cells of one markdown table row, without bold marks."""
+    return [c.strip().replace("**", "") for c in row.strip().strip("|").split("|")]
+
+
+def scorecard_json(lines: list[str]) -> dict[str, Any]:
+    """The scorecard's markdown lines as JSON: {"title", "summary": [bullet text],
+    "sections": [{"title", "notes": [text], "tables": [{"columns", "rows"}]}]}.
+    Lines before the first "## " heading form the section "Results"."""
+    title = ""
+    summary: list[str] = []
+    sections: list[dict[str, Any]] = []
+    section: dict[str, Any] = {"title": "Results", "notes": [], "tables": []}
+    columns: list[str] | None = None
+    for line in lines:
+        if line.startswith("# "):
+            title = line[2:].strip()
+        elif line.startswith("## "):
+            if section["notes"] or section["tables"]:
+                sections.append(section)
+            section = {"title": line[3:].strip(), "notes": [], "tables": []}
+            columns = None
+        elif line.startswith("|"):
+            cells = _cells(line)
+            if columns is None:
+                columns = cells
+                section["tables"].append({"columns": columns, "rows": []})
+            elif not all(set(c) <= {"-", ":"} for c in cells):
+                section["tables"][-1]["rows"].append(
+                    dict(zip(columns, cells, strict=False))
+                )
+        else:
+            columns = None
+            if line.startswith("- ") and not sections and not section["tables"]:
+                summary.append(line[2:].strip())
+            elif line.strip():
+                section["notes"].append(line.strip())
+    if section["notes"] or section["tables"]:
+        sections.append(section)
+    return {"title": title, "summary": summary, "sections": sections}
 
 
 def switches_rows(
@@ -317,6 +473,43 @@ def switches_rows(
             for method, label, r in methods
         ]
     return rows
+
+
+def techniques_rows(run: RunResult) -> list[str]:
+    """Techniques table: each row's result is the "In short" line of its research
+    results.md, read now; O4 also shows this run's own trace (slowest steps)."""
+    rows = [
+        "",
+        "## Techniques: where each lives and its saved research result",
+        "",
+        "Result = the `In short` line of the research results file, read by this "
+        "eval (rerun the research script to update it). R = required (present, "
+        "pass/fail); O = optional (scored when proven with and without).",
+        "",
+        "| Id | Technique | Where | Result (with vs without) | Source |",
+        "|---|---|---|---|---|",
+    ]
+    for tid, name, where, rel in TECHNIQUES:
+        result = _in_short(RESEARCH / rel) if rel else "present (see Where)"
+        source = f"`research/{rel}`" if rel else "-"
+        rows.append(f"| {tid} | {name} | {where} | {result} | {source} |")
+    steps = sorted(run.record.steps, key=lambda s: s.seconds, reverse=True)[:3]
+    trace = ", ".join(
+        f"{s.step_id} {s.seconds:.2f}s ${s.record.cost_usd if s.record else 0:.4f}"
+        for s in steps
+    )
+    rows.append(f"\nO4, this run's trace (slowest steps): {trace}.")
+    return rows
+
+
+def _in_short(path: Path) -> str:
+    """The "**In short:**" line of a research results.md, or why it is missing."""
+    if not path.exists():
+        return "not measured yet (results file missing)"
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("**In short:**"):
+            return line.removeprefix("**In short:**").strip().replace("|", "/")
+    return "no 'In short' line in the results file"
 
 
 def _money(x: object) -> str:

@@ -4,8 +4,8 @@ Reads clean.part_text_safe (screen_untrusted_text's safe_text, flag and reasons)
 joined with clean.parts_catalogue (family, original text), so it never reads raw
 supplier text. Structured texts (S1-S4) are read by rules; free-form texts go to
 the model only when allowed, and never when the screen's reasons carry a code in
-`no_model_reason_codes` (default blocklist, part_id: a likely planted
-instruction). Writes clean.part_specs, one row per part, for match_hard_specs,
+`no_model_reason_codes` (default blocklist, part_id, unknown_words: any screen
+flag, the same rule as choose_substitute). Writes clean.part_specs, one row per part, for match_hard_specs,
 and also returns the same results as the `specs` output.
 """
 
@@ -205,9 +205,13 @@ class ReadSpecTextSettings(BaseModel):
 
     method: Literal["rules", "rules+model"] = "rules"
     free_form_rules: bool = True
-    max_model_parts: int = Field(default=0, ge=0, strict=True)
+    # Used only when method includes the model; 50 so that `method: rules+model`
+    # alone works (a default of 0 sent nothing to the model).
+    max_model_parts: int = Field(default=50, ge=0, strict=True)
     no_model_reason_codes: list[str] = Field(
-        default_factory=lambda: ["blocklist", "part_id"]
+        # Any screen flag keeps a part away from the model (Fix 2a, same rule as
+        # choose_substitute); drop unknown_words to let the model read new wording.
+        default_factory=lambda: ["blocklist", "part_id", "unknown_words"]
     )
 
 

@@ -1,197 +1,319 @@
 {
-  "data_dir": "data/out",
-  "generated_at": "2026-12-15T10:34:34+00:00",
-  "run_id": "2026-12-15T10-33-59-053699Z",
-  "run_status": "ok",
-  "error": null,
-  "has_results": true,
-  "has_key": true,
-  "statement": 4,
-  "seed": 410,
-  "cost_usd": 0.0,
-  "model_calls": 0,
-  "runtime_s": 35.302,
-  "substitutes": {
-    "right": 10,
-    "total": 10,
-    "unsafe": 0,
-    "rejected_exact": 10,
-    "passes": true,
-    "events": [
+ "title": "Scorecard",
+ "summary": [
+  "Data: `data/out`",
+  "Generated: 2026-12-15 12:58 UTC",
+  "Run: ok, 16 steps",
+  "Statement 4, seed 42; results statement 4",
+  "Cost $0.0000, 0 model calls, 11.7s"
+ ],
+ "sections": [
+  {
+   "title": "Results",
+   "notes": [],
+   "tables": [
+    {
+     "columns": [
+      "Record type",
+      "Measure",
+      "Value"
+     ],
+     "rows": [
       {
-        "event_id": "EV01",
-        "ours": null,
-        "ours_recert": false,
-        "correct": null,
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": []
+       "Record type": "events",
+       "Measure": "coverage",
+       "Value": "100.0%"
       },
       {
-        "event_id": "EV02",
-        "ours": "PRT00474",
-        "ours_recert": false,
-        "correct": "PRT00474",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "late_substitute"
-        ]
+       "Record type": "events",
+       "Measure": "with evidence",
+       "Value": "100.0%"
       },
       {
-        "event_id": "EV03",
-        "ours": "PRT00020",
-        "ours_recert": false,
-        "correct": "PRT00020",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "multi_level",
-          "same_line"
-        ]
+       "Record type": "events",
+       "Measure": "needs_recert accuracy",
+       "Value": "100.0%"
       },
       {
-        "event_id": "EV04",
-        "ours": "PRT00948",
-        "ours_recert": false,
-        "correct": "PRT00948",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "late_substitute",
-          "quality_hold"
-        ]
+       "Record type": "events",
+       "Measure": "rejected accuracy",
+       "Value": "100.0%"
       },
       {
-        "event_id": "EV05",
-        "ours": "PRT00844",
-        "ours_recert": true,
-        "correct": "PRT00844",
-        "correct_recert": true,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "recert"
-        ]
+       "Record type": "cutoffs",
+       "Measure": "key only, not a results record (research on blocks 9-10)",
+       "Value": "-"
       },
       {
-        "event_id": "EV06",
-        "ours": "PRT01140",
-        "ours_recert": false,
-        "correct": "PRT01140",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "multi_level",
-          "same_line"
-        ]
+       "Record type": "events",
+       "Measure": "substitute right (part_id AND needs_recert)",
+       "Value": "10/10 (pass: >= 80%)"
       },
       {
-        "event_id": "EV07",
-        "ours": "PRT01470",
-        "ours_recert": false,
-        "correct": "PRT01470",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": []
+       "Record type": "events",
+       "Measure": "substitute failing a hard spec",
+       "Value": "0 (pass: 0)"
       },
       {
-        "event_id": "EV08",
-        "ours": "PRT00205",
-        "ours_recert": true,
-        "correct": "PRT00205",
-        "correct_recert": true,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "recert"
-        ]
+       "Record type": "events",
+       "Measure": "rejected list exact",
+       "Value": "10/10"
       },
       {
-        "event_id": "EV09",
-        "ours": "PRT00573",
-        "ours_recert": false,
-        "correct": "PRT00573",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": []
+       "Record type": "events",
+       "Measure": "pass test (substitutes)",
+       "Value": "PASS"
       },
       {
-        "event_id": "EV10",
-        "ours": "PRT00306",
-        "ours_recert": false,
-        "correct": "PRT00306",
-        "correct_recert": false,
-        "right": true,
-        "unsafe": false,
-        "rejected_exact": true,
-        "tags": [
-          "multi_level",
-          "quality_hold"
-        ]
+       "Record type": "switches",
+       "Measure": "total scrap vs fixed rule",
+       "Value": "$40,314,666.41 vs $331,186,074.95 = 12.2% (pass: <= 50%) ok"
+      },
+      {
+       "Record type": "switches",
+       "Measure": "zero stoppage, scenario x line pairs",
+       "Value": "500/500 = 100.0% (pass: >= 90%)"
+      },
+      {
+       "Record type": "switches",
+       "Measure": "stoppage hours (50 scenarios)",
+       "Value": "0"
+      },
+      {
+       "Record type": "switches",
+       "Measure": "moves within limits",
+       "Value": "2552/2552 (0 broken; pass: 0)"
+      },
+      {
+       "Record type": "switches",
+       "Measure": "pass test (switches)",
+       "Value": "PASS"
+      },
+      {
+       "Record type": "switches",
+       "Measure": "replay",
+       "Value": "key's substitutes; 0.4s; 0 scenarios replayed, 150 from checkpoints"
       }
-    ]
-  },
-  "switches": {
-    "scrap": 42544683.87,
-    "fixed_scrap": 409283182.83,
-    "scrap_share": 0.10394925971749827,
-    "scrap_ok": true,
-    "hours": 0,
-    "zero_pairs": 600,
-    "pairs": 600,
-    "zero_share": 1.0,
-    "moves": 3239,
-    "broken": 0,
-    "broken_examples": [],
-    "passes": true
-  },
-  "research": [
-    {
-      "id": "fixed_rule",
-      "label": "Fixed rule (statement baseline)",
-      "scrap": 409283182.83,
-      "scrap_share": 1.0,
-      "hours": 7412,
-      "zero_pairs": 297,
-      "pairs": 600,
-      "zero_share": 0.495
-    },
-    {
-      "id": "plan_once",
-      "label": "Optimise once on scenario 0",
-      "scrap": 72252216.54,
-      "scrap_share": 0.17653355811106147,
-      "hours": 4142,
-      "zero_pairs": 313,
-      "pairs": 600,
-      "zero_share": 0.5216666666666666
-    },
-    {
-      "id": "replan_daily",
-      "label": "Re-plan every day (results.json)",
-      "scrap": 42544683.87,
-      "scrap_share": 0.10394925971749827,
-      "hours": 0,
-      "zero_pairs": 600,
-      "pairs": 600,
-      "zero_share": 1.0
+     ]
     }
-  ]
+   ]
+  },
+  {
+   "title": "Research: fixed rule vs optimise once vs re-plan daily (50 scenarios)",
+   "notes": [],
+   "tables": [
+    {
+     "columns": [
+      "Method",
+      "Scrap $",
+      "vs fixed rule",
+      "Stoppage h",
+      "Zero-stoppage pairs"
+     ],
+     "rows": [
+      {
+       "Method": "fixed rule (statement baseline)",
+       "Scrap $": "$331,186,074.95",
+       "vs fixed rule": "-",
+       "Stoppage h": "6,874",
+       "Zero-stoppage pairs": "41.2% (206/500)"
+      },
+      {
+       "Method": "optimise once (block 9: $plan.switches)",
+       "Scrap $": "$62,719,470.75",
+       "vs fixed rule": "18.9%",
+       "Stoppage h": "3,110",
+       "Zero-stoppage pairs": "51.2% (256/500)"
+      },
+      {
+       "Method": "re-plan daily (results.json switches)",
+       "Scrap $": "$40,314,666.41",
+       "vs fixed rule": "12.2%",
+       "Stoppage h": "0",
+       "Zero-stoppage pairs": "100.0% (500/500)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Techniques measured on this data (`data/out`)",
+   "notes": [
+    "Test sets built from this data folder by research/techniques.py, each measured with and without the technique; the result is the `In short` line of its report under research/.techniques/."
+   ],
+   "tables": [
+    {
+     "columns": [
+      "Id",
+      "Technique",
+      "Test set",
+      "Result (with vs without)",
+      "Seconds"
+     ],
+     "rows": [
+      {
+       "Id": "O1",
+       "Technique": "prompt-injection tests and guardrails",
+       "Test set": "40 attacks planted in this data",
+       "Result (with vs without)": "with the guard on, 40 of 40 planted attacks were flagged for a person and 40 of 40 were removed from the text the AI reads, with 0 normal texts wrongly flagged. With the guard off, 0 of 40 were removed: every attack reached the AI.",
+       "Seconds": "6"
+      },
+      {
+       "Id": "O2",
+       "Technique": "permissions and hooks around tool calls (+ R5 limits)",
+       "Test set": "30 unsafe attempts on this data",
+       "Result (with vs without)": "blocked 30 of 30 with the checks vs 0 of 30 without. Block 11 on our own chain: 0 breaks; records not attacked unchanged by the check: yes.",
+       "Seconds": "26"
+      },
+      {
+       "Id": "O3",
+       "Technique": "durable workflow that survives a restart",
+       "Test set": "forced stop at scenario 25 on this data",
+       "Result (with vs without)": "after a forced stop at scenario 25, the rerun replays 25 of 50 scenarios with checkpoints vs 50 of 50 without; rerun totals equal an uninterrupted replay: yes. One scenario takes well under a second here, so the seconds saved are small; the gain grows with slower replays (more scenarios or model steps).",
+       "Seconds": "19"
+      },
+      {
+       "Id": "R3",
+       "Technique": "agent loop with tools and stop conditions (block 8)",
+       "Test set": "block 8 hard set built from this data (cm / m texts)",
+       "Result (with vs without)": "substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: A: without agent: 4/10 right, 0 unsafe, 9 to a person, $0.0.",
+       "Seconds": "33"
+      },
+      {
+       "Id": "R3",
+       "Technique": "agent loop: with the agent",
+       "Test set": "block 8 hard set built from this data",
+       "Result (with vs without)": "not run: free mode (make eval TECHNIQUES=free)",
+       "Seconds": "0"
+      },
+      {
+       "Id": "R1",
+       "Technique": "structured output, validated + repaired (block 6 model reading)",
+       "Test set": "block 6 model-reading set built from this data",
+       "Result (with vs without)": "20 spec texts only a model can read; first run of each variant: A: rules only: 0/20 texts read right (0 wrong), substitutes 4/10 right, 0 unsafe, $0.0.",
+       "Seconds": "31"
+      },
+      {
+       "Id": "R1",
+       "Technique": "structured output: with the model",
+       "Test set": "block 6 model-reading set built from this data",
+       "Result (with vs without)": "not run: free mode (make eval TECHNIQUES=free)",
+       "Seconds": "0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Techniques: where each lives and its saved research result",
+   "notes": [
+    "Result = the `In short` line of the research results file, read by this eval (rerun the research script to update it). R = required (present, pass/fail); O = optional (scored when proven with and without).",
+    "O4, this run's trace (slowest steps): replan 4.28s $0.0000, candidates 2.14s $0.0000, specs 1.97s $0.0000."
+   ],
+   "tables": [
+    {
+     "columns": [
+      "Id",
+      "Technique",
+      "Where",
+      "Result (with vs without)",
+      "Source"
+     ],
+     "rows": [
+      {
+       "Id": "R1",
+       "Technique": "structured output, validated + repaired",
+       "Where": "block 6 read_spec_text",
+       "Result (with vs without)": "present (see Where)",
+       "Source": "-"
+      },
+      {
+       "Id": "R2",
+       "Technique": "labelled test set + methods compared",
+       "Where": "answer key; research table above; block 9 and 10 research",
+       "Result (with vs without)": "best average over 3 seeds: re-plan, max of 7 days, keep_off_floor off: pass test on 3/3 seeds, zero stoppage in 100.0% of scenario x line pairs, scrap 12.1% of the fixed rule's, 0 limit breaks. Block 10's defaults are set to it.",
+       "Source": "`research/block_10/replan/results.md`"
+      },
+      {
+       "Id": "R3",
+       "Technique": "agent loop with tools and stop conditions",
+       "Where": "block 8 choose_substitute (hard test set)",
+       "Result (with vs without)": "substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: C: agent, scope unclear: 10/10 right, 0 unsafe, 1 to a person, $0.8112; B: agent, scope all: 9/10 right, 0 unsafe, 3 to a person, $0.8118; A: without agent: 4/10 right, 0 unsafe, 6 to a person, $0.0.",
+       "Source": "`research/block_8/agent/results.md`"
+      },
+      {
+       "Id": "R3",
+       "Technique": "without the agent, after Fix 9 (a cheaper unread part goes to a person)",
+       "Where": "block 8 choose_substitute, variant A rerun (free)",
+       "Result (with vs without)": "substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: A: without agent: 4/10 right, 0 unsafe, 9 to a person, $0.0.",
+       "Source": "`research/block_8/agent/results_A_after_fix9.md`"
+      },
+      {
+       "Id": "R3",
+       "Technique": "with the agent, after Fix 4 (readings as quotes, checked by code), 8 turns",
+       "Where": "block 8 choose_substitute, variant C, 2 runs (paid)",
+       "Result (with vs without)": "substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: C: agent, scope unclear: 9/10 right, 0 unsafe, 3 to a person, $0.8664.",
+       "Source": "`research/block_8/agent/results_C_after_fix4.md`"
+      },
+      {
+       "Id": "R3",
+       "Technique": "with the agent, after Fix 4, max_steps 10 (usecase.yaml)",
+       "Where": "block 8 choose_substitute, variant C, 2 runs (paid)",
+       "Result (with vs without)": "substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: C: agent, scope unclear: 10/10 right, 0 unsafe, 1 to a person, $0.9166.",
+       "Source": "`research/block_8/agent/results_C_after_fix4_steps10.md`"
+      },
+      {
+       "Id": "R4",
+       "Technique": "knowledge graph via a tool + raw/clean/kpi layers",
+       "Where": "blocks 1-4; block 8 tool trace_where_used",
+       "Result (with vs without)": "present (see Where)",
+       "Source": "-"
+      },
+      {
+       "Id": "R5",
+       "Technique": "approval step + limits",
+       "Where": "step ok_to_switch; block 11 check_switch_limits",
+       "Result (with vs without)": "blocked 30 of 30 with the checks vs 0 of 30 without. Block 11 on our own chain: 0 breaks; records not attacked unchanged by the check: yes.",
+       "Source": "`research/block_11/attacks/results.md`"
+      },
+      {
+       "Id": "R6",
+       "Technique": "scorecard written by make eval",
+       "Where": "this file",
+       "Result (with vs without)": "present (see Where)",
+       "Source": "-"
+      },
+      {
+       "Id": "O1",
+       "Technique": "prompt-injection tests and guardrails",
+       "Where": "block 5 screen_untrusted_text (setting enabled)",
+       "Result (with vs without)": "with the guard on, 40 of 40 planted attacks were flagged for a person and 40 of 40 were removed from the text the AI reads, with 0 normal texts wrongly flagged. With the guard off, 0 of 40 were removed: every attack reached the AI.",
+       "Source": "`research/block_5/attacks/results.md`"
+      },
+      {
+       "Id": "O2",
+       "Technique": "permissions and hooks around tool calls",
+       "Where": "block 11 + runner approval gate",
+       "Result (with vs without)": "blocked 30 of 30 with the checks vs 0 of 30 without. Block 11 on our own chain: 0 breaks; records not attacked unchanged by the check: yes.",
+       "Source": "`research/block_11/attacks/results.md`"
+      },
+      {
+       "Id": "O3",
+       "Technique": "durable workflow that survives a restart",
+       "Where": "eval replay checkpoints",
+       "Result (with vs without)": "after a forced stop at scenario 25, the rerun replays 25 of 50 scenarios with checkpoints vs 50 of 50 without; rerun totals equal an uninterrupted replay: yes. One scenario takes well under a second here, so the seconds saved are small; the gain grows with slower replays (more scenarios or model steps).",
+       "Source": "`research/eval_checkpoints/results.md`"
+      },
+      {
+       "Id": "O4",
+       "Technique": "tracing with cost and latency per step",
+       "Where": "run record per step; agent trace in block 8",
+       "Result (with vs without)": "substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: C: agent, scope unclear: 10/10 right, 0 unsafe, 1 to a person, $0.8112; B: agent, scope all: 9/10 right, 0 unsafe, 3 to a person, $0.8118; A: without agent: 4/10 right, 0 unsafe, 6 to a person, $0.0.",
+       "Source": "`research/block_8/agent/results.md`"
+      }
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -21,6 +21,8 @@ _key/
 research/results.json
 # Durable replay checkpoints (make eval; --no-checkpoint turns them off).
 research/.checkpoints/
+# Test sets and reports make eval builds to measure the techniques (research/techniques.py).
+research/.techniques/
 examples/*/research/results.json
 research/*/attacks/data/
 # Generator labels for the blind hand-labelling set: kept out of git until hand

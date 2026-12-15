@@ -8,8 +8,8 @@ description: >
   both the structured layouts (S1-S4) and free-form texts written with the fixed
   vocabulary (devices F1-F6); anything ambiguous is left unread, never guessed.
   The model is only a fallback for what the rules cannot read, when allowed, and
-  never for a part whose screen reasons show a likely planted instruction (rules
-  may still read its safe_text; text_flagged marks it for a person). Writes
+  never for a part the screen flagged (rules may still read its safe_text;
+  text_flagged marks it for a person). Writes
   clean.part_specs, one row per part, for hard-spec matching.
 use_when:
   - A catalogue contains manufacturing specifications in the agreed S1–S4 or free-form styles.
@@ -26,20 +26,20 @@ data_needed:
   - clean.parts_catalogue (part_id, part_family, spec_text), as load_data writes it
   - clean.part_text_safe (part_id, safe_text, flagged, reasons), as screen_untrusted_text writes it
 writes:
-  - "clean.part_specs (part_id, part_family, layout S1-S4/free_form, dimensions MAP name->mm, tolerance, rating_value, rating_unit, rating_kind, material, certs, read_by rules/ai/failed, confidence, missing_fields, failure_reason, text_flagged)"
+  - "clean.part_specs (part_id, part_family, layout S1-S4/free_form, dimensions MAP name->mm, tolerance, rating_value, rating_unit, rating_kind, material, certs, read_by rules/ai/failed (failed = unreadable: a later checker cannot judge the part), confidence, missing_fields, failure_reason, text_flagged)"
 needs_approval: false
 settings:
   method:
     default: rules
-    description: rules only, or rules+model (the model reads free-form texts the rules could not read) when a model is configured.
+    description: "AI is off by default (no key or cost needed); set method: rules+model to use it as a fallback for text the rules can't read (needs a configured model)."
   free_form_rules:
     default: true
-    description: Read free-form texts by rules first (fixed vocabulary, devices F1-F6). false = only the model reads free-form texts (for the rules-vs-AI experiment).
+    description: Advanced. Read free-form texts by rules first (fixed vocabulary, devices F1-F6). false = only the model reads free-form texts (for the rules-vs-AI experiment).
   max_model_parts:
-    default: 0
-    description: Maximum free-form parts submitted to the model, including parts that need repair.
+    default: 50
+    description: Maximum free-form parts submitted to the model per run, including parts that need repair; used only with method rules+model.
   no_model_reason_codes:
-    default: [blocklist, part_id]
-    description: A part whose screen reasons carry one of these codes is never sent to the model (likely planted instruction); it is left for a human check.
+    default: [blocklist, part_id, unknown_words]
+    description: "Advanced. A part whose screen reasons carry one of these codes is never sent to the model; it is left for a human check. Default = any screen flag (one rule with choose_substitute: flagged text is never read by any AI). Remove unknown_words to let the model read text flagged only for new wording."
 use_case_types:
   - process_optimization

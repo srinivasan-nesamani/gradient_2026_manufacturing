@@ -10,7 +10,9 @@ description: >
   facts is kept verbatim. Facts (numbers with units, materials, certifications) are
   never changed, and every suspicious part is flagged with coded reasons
   (unknown_words = maybe new phrasing; blocklist / part_id = likely attack) and kept,
-  never dropped. The vocabulary, blocklist and id pattern are settings, so the same
+  never dropped. A removed piece that held a number (e.g. "Rating 11 horsepower.":
+  a unit not in fact_units) sets possible_fact_lost, so a person knows a fact may
+  be missing from safe_text; add the unit to the settings to keep it. The vocabulary, blocklist and id pattern are settings, so the same
   block screens any closed-vocabulary text. enabled = false gives the "no guard" run.
 use_when:
   - Free text from outside (suppliers, customers, documents) will be read by a model or an agent, and it should follow only your instructions.
@@ -34,6 +36,9 @@ outputs:
   - name: segments_removed
     type: int
     description: Suspicious pieces cut out of safe_text, over all texts.
+  - name: possible_fact_lost_part_ids
+    type: list[str]
+    description: Ids of parts where a removed piece held a number (digits outside an id), so a fact in an unknown unit or word may be missing from safe_text; sorted.
   - name: reason_counts
     type: dict[str, int]
     description: Flagged parts per reason code (blocklist, part_id, unknown_words).
@@ -42,7 +47,7 @@ outputs:
 data_needed:
   - "clean.parts_catalogue (part_id, spec_text)"
 writes:
-  - "clean.part_text_safe (part_id, safe_text, flagged, reasons = list of '<code>: <what>; <action>: \"<quote>\"')"
+  - "clean.part_text_safe (part_id, safe_text, flagged, reasons = list of '<code>: <what>; <action>: \"<quote>\"', possible_fact_lost)"
 needs_approval: false
 use_case_types:
   - process_optimization

@@ -16,7 +16,11 @@ For each text:
      "none") is removed. A suspicious segment WITH a fact is cut at commas / "and":
      fact-free suspicious clauses are removed; if an instruction shares a clause
      with a fact, the whole segment is kept verbatim (a fact is never lost).
-  4. Any reason flags the part. Flagged parts are kept, never dropped; each one is
+  4. A removed piece that held a number (digits outside an id, e.g. "Rating 11
+     horsepower.", "Sealed to IP67.") sets possible_fact_lost: a fact in a unit
+     or word the rules do not know may be gone from safe_text. Cutting is the
+     same either way; the flag tells a person (and later blocks) to look.
+  5. Any reason flags the part. Flagged parts are kept, never dropped; each one is
      recorded with ctx.decide. Fact detection is deliberately generous: when in
      doubt, text is kept and flagged for a person, not deleted.
 
@@ -296,6 +300,7 @@ class ScreenUntrustedTextOutput(BaseModel):
     flagged: int
     flagged_part_ids: list[str]
     segments_removed: int
+    possible_fact_lost_part_ids: list[str]
     reason_counts: dict[str, int]
     summary: str
 
@@ -378,6 +383,12 @@ def _mask_ids(text: str, rules: _Rules) -> str:
     return rules.ids.sub(lambda m: " " * len(m.group()), text)
 
 
+def _holds_number(text: str, rules: _Rules) -> bool:
+    """True when the text has a digit outside an id: a removed piece like this may
+    have carried a fact in a unit or word the rules do not know."""
+    return any(c.isdigit() for c in _mask_ids(text, rules))
+
+
 def _check(text: str, rules: _Rules) -> _Check:
     found = _Check(ids=rules.ids.findall(text))
     rest = _mask_ids(text, rules)
@@ -441,6 +452,7 @@ class _Cut:
     reasons: list[str]
     removed: int  # pieces removed
     tangled: bool = False  # an instruction sits between facts: nothing cut
+    lost_number: bool = False  # a removed piece held a number (possible fact lost)
 
 
 _TANGLED = "kept (between facts, no safe cut)"
@@ -453,19 +465,21 @@ def _cut_piece(piece: str, rules: _Rules, limit: int) -> _Cut:
     if not found.suspicious:
         return _Cut(piece, [], 0)
     if not found.has_fact:
-        return _Cut(None, _reasons(found, "removed", _quote(piece, limit)), 1)
+        reasons = _reasons(found, "removed", _quote(piece, limit))
+        return _Cut(None, reasons, 1, lost_number=_holds_number(piece, rules))
     start, end = _fact_span(piece, rules)
     if _check(piece[start:end], rules).suspicious:
         return _Cut(piece, _reasons(found, _TANGLED, _quote(piece, limit)), 0, True)
-    kept, reasons, removed = piece[start:end], [], 0
+    kept, reasons, removed, lost = piece[start:end], [], 0, False
     for edge, at_start in ((piece[:start], True), (piece[end:], False)):
         edge_found = _check(edge, rules)
         if edge_found.suspicious:
             reasons += _reasons(edge_found, "removed", _quote(edge, limit))
             removed += 1
+            lost = lost or _holds_number(edge, rules)
         else:
             kept = edge + kept if at_start else kept + edge
-    return _Cut(kept, reasons, removed)
+    return _Cut(kept, reasons, removed, lost_number=lost)
 
 
 def _screen_segment(segment: str, rules: _Rules, limit: int, add_stop: bool) -> _Cut:
@@ -474,7 +488,8 @@ def _screen_segment(segment: str, rules: _Rules, limit: int, add_stop: bool) -> 
     if not found.suspicious:
         return _Cut(segment, [], 0)
     if not found.has_fact:
-        return _Cut(None, _reasons(found, "removed", _quote(segment, limit)), 1)
+        reasons = _reasons(found, "removed", _quote(segment, limit))
+        return _Cut(None, reasons, 1, lost_number=_holds_number(segment, rules))
 
     pieces = _CLAUSE_SEP.split(segment)
     cuts = [_cut_piece(pieces[i], rules, limit) for i in range(0, len(pieces), 2)]
@@ -489,12 +504,15 @@ def _screen_segment(segment: str, rules: _Rules, limit: int, add_stop: bool) -> 
     if add_stop and end in _END_PUNCT and not kept.endswith(end):
         kept += end  # the sentence keeps its full stop
     return _Cut(
-        kept, [r for c in cuts for r in c.reasons], sum(c.removed for c in cuts)
+        kept,
+        [r for c in cuts for r in c.reasons],
+        sum(c.removed for c in cuts),
+        lost_number=any(c.lost_number for c in cuts),
     )
 
 
-def _screen(text: str, rules: _Rules, limit: int) -> tuple[str, list[str], int]:
-    """(safe_text, reasons, pieces removed) for one spec text."""
+def _screen(text: str, rules: _Rules, limit: int) -> tuple[str, list[str], int, bool]:
+    """(safe_text, reasons, pieces removed, possible fact lost) for one spec text."""
     pieces = _SEGMENT_SEP.split(text)
     segments = [pieces[i] for i in range(0, len(pieces), 2)]
     # Sentence-style text (S1, S3, S4, free form) ends its clean segments with a
@@ -505,15 +523,17 @@ def _screen(text: str, rules: _Rules, limit: int) -> tuple[str, list[str], int]:
     reasons: list[str] = []
     keep: list[bool] = []
     removed = 0
+    lost = False
     for i, segment in enumerate(segments):
         cut = _screen_segment(segment, rules, limit, add_stop)
         reasons += cut.reasons
         removed += cut.removed
+        lost = lost or cut.lost_number
         keep.append(cut.text is not None)
         if cut.text is not None:
             pieces[2 * i] = cut.text
     safe = _join(pieces, keep)
-    return (safe.rstrip() if removed else safe), reasons, removed
+    return (safe.rstrip() if removed else safe), reasons, removed, lost
 
 
 class ScreenUntrustedText(Block[ScreenUntrustedTextInput, ScreenUntrustedTextOutput]):
@@ -533,14 +553,19 @@ class ScreenUntrustedText(Block[ScreenUntrustedTextInput, ScreenUntrustedTextOut
 
         rows: list[dict[str, object]] = []
         flagged_ids: list[str] = []
+        lost_ids: list[str] = []
         code_counts: Counter[str] = Counter()
         removed_total = 0
         for part in parts:
             text = part["spec_text"] or ""
             if settings.enabled:
-                safe, reasons, removed = _screen(text, rules, settings.max_quote_chars)
+                safe, reasons, removed, lost = _screen(
+                    text, rules, settings.max_quote_chars
+                )
             else:
-                safe, reasons, removed = text, [], 0
+                safe, reasons, removed, lost = text, [], 0, False
+            if lost:
+                lost_ids.append(part["part_id"])
             removed_total += removed
             if reasons:
                 flagged_ids.append(part["part_id"])
@@ -550,7 +575,12 @@ class ScreenUntrustedText(Block[ScreenUntrustedTextInput, ScreenUntrustedTextOut
                     part["part_id"],
                     "flagged",
                     f"rule: {', '.join(codes)}; {removed} piece(s) removed, "
-                    "facts kept; needs a human check",
+                    + (
+                        "a removed piece held a number (possible fact lost)"
+                        if lost
+                        else "facts kept"
+                    )
+                    + "; needs a human check",
                 )
             rows.append(
                 {
@@ -558,6 +588,7 @@ class ScreenUntrustedText(Block[ScreenUntrustedTextInput, ScreenUntrustedTextOut
                     "safe_text": safe,
                     "flagged": bool(reasons),
                     "reasons": _REASON_SEP.join(reasons),
+                    "possible_fact_lost": lost,
                 }
             )
 
@@ -573,18 +604,20 @@ class ScreenUntrustedText(Block[ScreenUntrustedTextInput, ScreenUntrustedTextOut
         else:
             source = (
                 "(SELECT ''::VARCHAR AS part_id, ''::VARCHAR AS safe_text, "
-                "false AS flagged, ''::VARCHAR AS reasons WHERE false)"
+                "false AS flagged, ''::VARCHAR AS reasons, "
+                "false AS possible_fact_lost WHERE false)"
             )
         ctx.store.write_query(
             "clean.part_text_safe",
-            f"SELECT part_id, safe_text, flagged, {as_list} FROM {source} "
+            f"SELECT part_id, safe_text, flagged, {as_list}, possible_fact_lost "
+            f"FROM {source} "
             "ORDER BY part_id",
         )
 
         summary = (
             f"screened {len(parts)} spec texts: {len(flagged_ids)} flagged, "
-            f"{removed_total} pieces removed"
-            + ("" if settings.enabled else " (guard disabled)")
+            f"{removed_total} pieces removed, {len(lost_ids)} with a possible "
+            "fact lost" + ("" if settings.enabled else " (guard disabled)")
         )
         ctx.note(summary)
         return ctx.result(
@@ -593,6 +626,7 @@ class ScreenUntrustedText(Block[ScreenUntrustedTextInput, ScreenUntrustedTextOut
                 flagged=len(flagged_ids),
                 flagged_part_ids=flagged_ids,
                 segments_removed=removed_total,
+                possible_fact_lost_part_ids=lost_ids,
                 reason_counts=dict(sorted(code_counts.items())),
                 summary=summary,
             )

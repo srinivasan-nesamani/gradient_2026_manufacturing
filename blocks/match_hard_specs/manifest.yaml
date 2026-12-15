@@ -16,7 +16,7 @@ inputs:
 outputs:
   - name: events
     type: list[EventMatch]
-    description: Ranked passes, top choice, single-spec near-misses, and unsure part IDs for each event.
+    description: "Ranked passes, top choice, single-spec near-misses (rejected), and unsure part IDs for each event. Words: pass = meets every hard spec; near-miss (rejected) = fails exactly one; fail = two or more; unsure = unreadable (its spec text could not be read, so it is not judged)."
 data_needed:
   - clean.parts_catalogue (part_id, part_family, status, unit_cost, lead_time_days), as load_data writes it
   - clean.part_specs (part_id, read_by, confidence, dimensions, tolerance, rating_value, rating_unit, material, certs), as read_spec_text writes it
