@@ -23,6 +23,7 @@ Writes research/block_8/agent/results.md.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -98,6 +99,9 @@ def metrics(run: RunResult, key: AnswerKey | None) -> Metrics:
         "unsure": sum(len(e["unsure"]) for e in cand),
         "agent_events": len(agents),
         "answered": sum(a["stop"] == "answer" for a in agents),
+        "stops": ", ".join(
+            f"{stop} {n}" for stop, n in Counter(a["stop"] for a in agents).items()
+        ),
         "stopped": sum(a["stop"] != "answer" for a in agents),
         "proposals": sum(len(a["proposals_used"]) for a in agents),
         "steps_per_event": (
@@ -116,6 +120,43 @@ def metrics(run: RunResult, key: AnswerKey | None) -> Metrics:
             "rejected_exact": f"{s.rejected_exact}/{s.total}",
         }
     return out
+
+
+def _short(m: Metrics) -> str:
+    return (
+        f"{m.get('right', '?')} right, {m.get('unsafe', '?')} unsafe, "
+        f"{m['needs_person']} to a person, ${m['cost_usd']}"
+    )
+
+
+def _facts(by_name: dict[str, Trial]) -> dict[str, str]:
+    """Headline numbers for the scorecard: with (C) / without (A) the agent, how
+    the agent's events ended, and its busiest tool (the trace)."""
+    facts: dict[str, str] = {}
+    with_agent = by_name.get(VARIANTS["C"].name)
+    if with_agent is not None:
+        facts["With"] = _short(with_agent.metrics)
+    if VARIANTS["A"].name in by_name:
+        facts["Without"] = _short(by_name[VARIANTS["A"].name].metrics)
+    if with_agent is not None:
+        m = with_agent.metrics
+        facts["Stops"] = (
+            f"{m['agent_events']} agent events: {m['stops'] or 'none'}; "
+            f"{m['needs_person']} to a person; {m.get('unsafe', '?')} unsafe"
+        )
+        calls: Counter[str] = Counter()
+        cost: Counter[str] = Counter()
+        for c in _events(with_agent.run):
+            for step in (c.get("agent") or {}).get("trace", []):
+                calls[step["tool"]] += 1
+                cost[step["tool"]] += step["cost_usd"]
+        if calls:
+            tool, n = calls.most_common(1)[0]
+            facts["Trace"] = (
+                f"busiest tool {tool}: {n} calls, ${cost[tool]:.4f} "
+                f"({sum(calls.values())} agent steps in all)"
+            )
+    return facts
 
 
 def per_event_table(trials: list[Trial]) -> list[str]:
@@ -218,6 +259,8 @@ def main() -> None:
     )
     report = Report(
         "Block 8 agent: with vs without, on the hard test set",
+        facts=_facts(by_name)
+        | {"Cost": f"${sum(t.run.record.total_cost_usd for t in trials):.4f}"},
         short=f"substitutes right (pass test: at least 80%, and 0 unsafe), first "
         f"run of each variant: {headline}.",
         script="research/block_8/agent/measure_agent.py",

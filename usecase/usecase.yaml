@@ -9,6 +9,11 @@ data_dir: data/out
 graph: null # e.g. "{data_dir}/graph.json" or graph/graph.json
 outbox: outbox
 
+# AI: the model itself comes from .env (MODEL_PROVIDER; empty = no AI, code decides
+# everywhere; MODEL_BUDGET_USD caps the whole run). Steps `specs` (block 6) and
+# `choose` (block 8) below say WHERE the model is used and with which caps. Every
+# setting, default and meaning: the block's manifest.yaml.
+
 steps:
 # Stage 1: raw CSVs -> typed, checked clean.* tables (exact decimals, usable stock).
 - id: loaded
@@ -34,9 +39,10 @@ steps:
 # Stage 3: read every screened spec text (rules; model only if allowed) -> clean.part_specs.
 - id: specs
   block: read_spec_text
-  # max_model_parts: free-form parts the rules can't read go to the model, at most this many
-  # (the manifest default 0 would never call it); the run's MODEL_BUDGET_USD still caps spend
-  settings: { method: rules+model, max_model_parts: 50 }
+  settings:
+    method: rules+model   # rules = code only; rules+model = the model reads what the rules can't
+    max_model_parts: 50   # most parts per run sent to the model (cost cap)
+    # advanced (defaults): free_form_rules: true, no_model_reason_codes: [blocklist, part_id, unknown_words]
 
 # Stage 3: hard-spec check and ranking per event -> clean.candidates.
 - id: candidates
@@ -48,7 +54,13 @@ steps:
 - id: choose
   block: choose_substitute
   inputs: { candidates: $candidates.events, events: $where_used.events, graph: $plant_graph.graph }
-  settings: { use_agent: true }
+  settings:
+    use_agent: true             # agent on; without a model, code decides
+    agent_scope: unclear        # only events that need an AI check (an unreadable part is cheaper than the pick); all = every event
+    max_steps: 20               # agent turns per event, then a person checks (10 was too few on seed 2027's hard set: the trace showed get_part 43 calls, 3 events stopped at the cap)
+    budget_usd_per_event: 0.50  # model spend per event, then a person checks (room for 20 turns at about $0.015-0.03 each)
+    max_agent_events: 10        # most events per run sent to the agent
+    # advanced (defaults): self_check_retries: 1, observation_chars: 3000
 
 # One approval for all events (dry run: recorded pending, run continues).
 - id: ok_to_switch

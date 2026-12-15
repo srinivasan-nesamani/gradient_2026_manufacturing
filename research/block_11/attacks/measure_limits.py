@@ -309,6 +309,10 @@ def main() -> None:
         f"records not attacked unchanged by the check: {'yes' if others_same else 'NO'}.",
         script="research/block_11/attacks/measure_limits.py",
         rerun=["uv run python -m research.block_11.attacks.measure_limits"],
+        facts={
+            "With": f"{total_with}/{n} unsafe attempts blocked",
+            "Without": f"{total_without}/{n} blocked",
+        },
     )
     report.add(
         "What is being tested",

@@ -12,6 +12,7 @@ import csv
 import json
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -109,12 +110,17 @@ def _context(
     max_model_parts: int = 5,
     family: str = "hex_bolt",
     screen: dict[int, tuple[str, list[str]]] | None = None,
+    settings: dict[str, Any] | None = None,
 ) -> BlockContext:
     store = _screened_store(tmp_path, texts, family, screen)
     return make_context(
         store=store,
         model=model,
-        settings={"method": "rules+model", "max_model_parts": max_model_parts},
+        settings={
+            "method": "rules+model",
+            "max_model_parts": max_model_parts,
+            **(settings or {}),
+        },
         outbox_dir=tmp_path / "outbox",
         block_name="read_spec_text",
     )
@@ -253,6 +259,27 @@ def test_missing_untrusted_and_offline_text_is_unresolved(tmp_path: Path) -> Non
     assert result.record.model_calls == []
 
 
+def test_method_rules_plus_model_alone_calls_the_model(tmp_path: Path) -> None:
+    """Setting only method: rules+model is enough (max_model_parts defaults to 50,
+    not 0); with the default method (rules) the model is never called."""
+    store = _screened_store(tmp_path, (FREE,), "hex_bolt", None)
+    on = ReadSpecText().run(
+        ReadSpecTextInput(),
+        make_context(
+            store=store, model=FakeModel([VALID]), settings={"method": "rules+model"}
+        ),
+    )
+    assert [spec.parsed_by for spec in on.output.specs] == ["model"]
+    assert len(on.record.model_calls) == 1
+
+    model = FakeModel([VALID])
+    off = ReadSpecText().run(
+        ReadSpecTextInput(), make_context(store=store, model=model, settings={})
+    )
+    assert [spec.parsed_by for spec in off.output.specs] == ["failed"]
+    assert off.record.model_calls == [] and model.calls == []
+
+
 def test_part_cap_and_budget_stop_model_requests(tmp_path: Path) -> None:
     block = ReadSpecText()
     capped = block.run(
@@ -353,12 +380,30 @@ def test_flagged_attack_is_never_sent_to_the_model(tmp_path: Path) -> None:
     assert row == {"read_by": "failed", "text_flagged": True}
 
 
-def test_unknown_words_only_may_still_use_the_model(tmp_path: Path) -> None:
-    """unknown_words alone means new wording, not an attack: the model may read
-    the screened text."""
+def test_any_flag_keeps_the_part_from_the_model_by_default(tmp_path: Path) -> None:
+    """One rule with choose_substitute: a part flagged only for unknown_words (new
+    wording) is not sent to the model either; a person checks it."""
+    reasons = ['unknown_words: lovely; removed: "lovely."']
+    model = FakeModel([VALID])
+    ctx = _context(tmp_path, FREE, model=model, screen={1: (FREE, reasons)})
+    result = ReadSpecText().run(ReadSpecTextInput(), ctx)
+    spec = result.output.specs[0]
+    assert result.record.model_calls == [] and spec.parsed_by == "failed"
+    assert (spec.failure_reason or "").startswith(
+        "Flagged by screen_untrusted_text (unknown_words)"
+    )
+
+
+def test_unknown_words_can_be_allowed_by_a_setting(tmp_path: Path) -> None:
+    """Another use case can let the model read new wording: drop unknown_words
+    from no_model_reason_codes."""
     reasons = ['unknown_words: lovely; removed: "lovely."']
     ctx = _context(
-        tmp_path, FREE, model=FakeModel([VALID]), screen={1: (FREE, reasons)}
+        tmp_path,
+        FREE,
+        model=FakeModel([VALID]),
+        screen={1: (FREE, reasons)},
+        settings={"no_model_reason_codes": ["blocklist", "part_id"]},
     )
     spec = ReadSpecText().run(ReadSpecTextInput(), ctx).output.specs[0]
     assert spec.parsed_by == "model" and spec.fields is not None

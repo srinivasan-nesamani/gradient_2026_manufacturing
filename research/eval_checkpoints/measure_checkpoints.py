@@ -167,6 +167,10 @@ def main() -> None:
         "the gain grows with slower replays (more scenarios or model steps).",
         script="research/eval_checkpoints/measure_checkpoints.py",
         rerun=["uv run python -m research.eval_checkpoints.measure_checkpoints"],
+        facts={
+            "With": f"{with_rows[0][2]} scenarios redone after the stop",
+            "Without": "50 of 50 redone",
+        },
     )
     report.add(
         "What is being tested",

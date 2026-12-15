@@ -1,151 +1,112 @@
-# Decision note: Accept the generated specification labels for research evaluation
+# Decision note: Re-plan the switch point daily
 
-Team: 4 | Vertical: Manufacturing — Statement 4 | Date: 9 December 2026
+Team: 4 | Vertical: Manufacturing, Statement 4 | 9 December 2026, updated 15 December 2026
 
 ## Question
 
-Are the manufacturing specification texts and generator-derived labels consistent with the agreed substitute qualification rules?
-
-Can the generated labels be used as a reliable reference for evaluating specification-matching methods?
+When should each affected line switch to the substitute part, so that scrap of the old
+part and production stoppage are both minimised, when demand and defects change every
+day and suppliers can be late?
 
 ## Methods compared
 
-| Method | How it works | Cost per run |
-|---|---|---|
-| A: Independent labeling | Evaluate original and candidate specifications against the agreed qualification rules, with AI assistance and without viewing generator labels. | Not measured |
-| B: Generator labeling | Derive expected labels from the generator's underlying structured specification values and certification requirements. | $0.00 API cost |
+All three are replayed over the same 50 scenarios by `research/simulator.py`, as the
+judges do, with the same substitutes (the answer key's).
 
-This comparison validates the dataset and generator consistency. It is separate from the required research comparison of two specification-matching methods.
-
-## Data
-
-| Parameter | Value |
+| Method | What it does |
 |---|---|
-| Problem statement | 4 — Manufacturing |
-| Generator | `data/generate.py` |
-| Seed | 42 |
-| Total candidate records | 100 |
-| Discontinuation events | 10 |
-| Candidates per event | 10 |
-| Structured specifications | 60 |
-| Free-form specifications | 40 |
-| Matching keys | `event_id`, `part_id` |
-
-The dataset includes qualifying substitutes, planted near-misses and additional active candidates from the original or sibling part families.
-
-Each candidate was independently evaluated against the following qualification rules:
-
-- **Family:** Candidate must belong to the required part family.
-- **Dimension:** All required dimensions must satisfy the original tolerances.
-- **Rating:** Candidate rating must meet or exceed the required rating using compatible units.
-- **Material:** Candidate material must satisfy the required material specification.
-- **Certification:** Candidates satisfying all hard specifications but missing required certifications are labelled `needs_recert`.
-
-Multiple hard specification failures are recorded in the order `family|dimension|rating|material`. Candidates satisfying all requirements are labelled `qualifies`.
-
-Evaluation on another team's dataset is not verified as part of this validation.
-
-### Blind labeling and answer key generation
-
-The `research/hand_label_key.csv` file is intentionally excluded from version control through `.gitignore` to prevent generator answer leakage during independent labeling.
-
-All 100 candidate records were labelled with AI assistance before generating and inspecting the generator labels. The completed labels were committed and pushed before comparison.
-
-The answer key was subsequently regenerated using:
-
-```bash
-uv run python -m research.make_hand_label_sheet \
-  --seed 42 \
-  --out-dir /tmp/gradient_hand_label_validation
-```
-
-The purpose of executing `make_hand_label_sheet.py` was to reproduce the same 100 candidate records and obtain their generator-derived labels for independent validation.
-
-The script generates:
-
-- `hand_label_sheet.csv`: Candidate specifications with empty human labels.
-- `hand_label_key.csv`: Expected generator labels and specification text styles.
-
-A separate temporary directory was used to prevent overwriting the completed hand-labelled dataset.
-
-Before comparing labels, the record identifiers and specification fields were verified against the regenerated dataset. Both labels were then compared using exact matching.
+| Fixed rule (statement baseline) | switch at the first batch on or after the notice date when usable old stock is at or below safety stock |
+| Optimise once (block 9) | plan the best switch batch once, before day 1, from the schedule and stock |
+| Re-plan daily (block 10) | every morning, move the switch point toward the new best batch: at most 3 batches a day, never before the substitute arrives, no peeking at future days |
 
 ## Results
 
-### Hand-label validation
+Source: `research/scorecard.md`, written by `make eval`. Pass test: scrap at most 50%
+of the fixed rule's, zero stoppage in at least 90% of scenario x line pairs, every
+move within limits.
 
-Source: `research/results/hand_label_summary.json`.
+| Seed | Method | Scrap vs fixed rule | Stoppage h | Zero-stoppage pairs | Pass |
+|---|---|---:|---:|---:|---|
+| 42 | Optimise once | 18.9% | 3,110 | 51.2% | FAIL |
+| 42 | **Re-plan daily** | **12.2%** | **0** | **100.0%** | **PASS** |
+| 7 | Re-plan daily | 12.7% | 0 | 100.0% | PASS |
+| 14 | Re-plan daily | 11.4% | 0 | 100.0% | PASS |
+| 2027 (never used for tuning) | Optimise once | 20.6% | 3,620 | 54.9% | FAIL |
+| 2027 (never used for tuning) | **Re-plan daily** | **11.7%** | **8** | **99.8%** | **PASS** |
 
-| Measure | Overall | Structured | Free-form |
-|---|---:|---:|---:|
-| Total records | 100 | 60 | 40 |
-| Matching labels | 100 | 60 | 40 |
-| Mismatched labels | 0 | 0 | 0 |
-| Agreement rate | 100% | 100% | 100% |
-| Disagreement rate | 0% | 0% | 0% |
-
-The independent labels matched the generator labels for every candidate in the sampled dataset.
-
-No disagreements were identified. Therefore, no generator or specification template corrections were required based on this validation sample.
-
-Answer key regeneration and label comparison consumed zero live model API requests and incurred $0.00 in model API costs.
-
-### Validation evidence
-
-| File | Purpose |
-|---|---|
-| `research/hand_label_sheet.csv` | Completed independent labels |
-| `research/results/comparison_results.csv` | Record-level comparison of both labels |
-| `research/results/mismatch_report.csv` | Disagreement records; zero data rows |
-| `research/results/hand_label_summary.json` | Overall and text-style-specific validation metrics |
-
-The original `hand_label_key.csv` remains Git-ignored.
-
-### Specification-matching research results
-
-The dataset validation is complete. However, `research/scorecard.md` is not currently available.
-
-The separate comparison of two specification-matching methods against the hand-labelled set and generator answer key has not been verified. Method accuracy, runtime and cost must be recorded after the research evaluation is available.
-
-The 100% agreement reported above measures label consistency, not the accuracy of the manufacturing agent or its specification-matching methods.
+Seeds 7 and 14: `research/block_10/replan/results.md`. Optimise once fails on every
+seed (51-60% zero stoppage).
 
 ## Decision
 
-Accept the seed-42 hand-labelled dataset and its generator labels as the reference dataset for subsequent specification-matching research.
+**Re-plan daily (block 10), forecasting each line's use with the maximum of the last 7
+days.** Ten re-plan settings were compared on 3 seeds and all pass. Mean forecasts give
+slightly less scrap (about 11.0% vs 12.1%) but leave 53-58 stoppage hours; the maximum
+of 7 days gives 0 stoppage hours on all 3 seeds. The statement's goal is no stoppage,
+so we accept about 1 point more scrap for it. Block 10's defaults are set to this.
 
-The decision is supported by 100% agreement and 0% disagreement across all 100 sampled candidates, including both structured and free-form specifications.
+**Substitutes (stages 3-4), same runs:** 10/10 right, 0 failing a hard spec, on seeds
+42 and 2027. The rules read every generated text, so the AI is not needed there; it
+is measured on hard sets that `make eval` builds from any data folder:
 
-No generator or template changes are justified by the observed comparison results. This decision should be reconsidered if validation on fresh seeds reveals disagreements or specification inconsistencies.
+| Test set (seed 2027) | Without AI | With AI |
+|---|---|---|
+| Block 6: 20 texts only a model can read | 0/20 read, substitutes 4/10 | 20/20 read, 0 wrong, substitutes 10/10, $0.09 |
+| Block 8: 20 texts in cm / m | 4/10 right, 0 unsafe | 9/10 right, 0 unsafe, $1.23 |
 
-### Initial evaluation limitations
-
-The `make eval` command was executed on the Statement 4 dataset generated with seed 42.
-
-The command generated a scorecard with a runtime of 1.3 seconds, zero workflow steps, zero model calls and $0.00 model API cost. Neither event nor cutoff records were scored.
-
-Inspection of both the `hand_label` branch and the latest `origin/main` confirmed that:
-
-- `usecase/usecase.yaml` retains statement number `0`, an empty workflow step list and an empty results mapping.
-- `research/eval.py` retains an empty `ID_FIELDS` dictionary.
-- Statement-specific scoring metrics have not yet been configured.
-
-These limitations are unrelated to the completed hand-label validation.
-
-The independent label comparison achieved 100% agreement and 0% disagreement across 100 candidate records, including 60 structured and 40 free-form specifications.
-
-The final specification-matching research comparison and scorecard will require integration of the manufacturing blocks and implementation of the statement-specific evaluation metrics.
+The techniques and their with/without numbers are in the scorecard (§3-§6).
 
 ## What failed
 
-- The initial replacement of the completed hand-labelled CSV through WSL encountered a file permission error. Windows PowerShell was used to complete the replacement, and file equality was verified.
-- The generator key was not present in the repository because it was intentionally Git-ignored. It was regenerated deterministically using seed 42 in a separate temporary directory.
-- No label disagreements, generator defects or specification template inconsistencies were identified within the sampled records.
-- The research scorecard is currently unavailable, preventing verification of the separate specification-matching method comparison.
+- **Optimising once** fails the pass test on every seed: a plan made before day 1
+  cannot follow daily changes in use, defects and delays. This is why re-plan daily
+  was built.
+- **Seed 2027: 8 stoppage hours** on one line in one scenario (549/550 pairs at zero).
+  Still a pass; on seeds 42, 7 and 14 it was 0.
+- **The agent ran out of steps (found through tracing).** On seed 2027's hard set, with
+  10 steps and $0.15 per event, the agent got 6/10: the trace showed `get_part` called
+  43 times and 3 events stopped at the step cap, 1 at the budget. We raised the limits
+  to 20 steps and $0.50 per event (`usecase.yaml`): 9/10, 0 stops at a limit, $1.23 per
+  run (`research/block_8/agent/results_C_seed2027_steps*.md`). All misses went to a
+  person; none was unsafe.
+- **Quotes cost steps.** Since 15 December the agent gives each number as exact quotes
+  that code checks and converts (a misreading such as "4000 Nm" for "4000 newton
+  centimetres" is refused). With 8 steps this fell from 10/10 to 9/10; more steps
+  fixed it.
+- **The agent on every event** (`agent_scope: all`) lost events to the step cap at the
+  same cost (9/10 vs 10/10); the default is `unclear`.
+- **Without the agent, a cheaper unreadable part was ignored** (EV05: a dearer wrong
+  part with status ok). Now such an event goes to a person (4/10 right, 0 unsafe, 9 to
+  a person), and every `needs_person` event carries a `person_reason`.
+- **A test-set builder crashed on seed 7**: it wrote "o ring", which the injection
+  screen flags. Found by running on a new seed; fixed.
+
+## Known limits
+
+- Block 6 reads lengths in mm only (generated data is always mm); other units go to
+  block 8's agent, or to a person when the agent is off.
+- Block 5 needs a closed word list, passed as settings; a fact in an unknown unit can be
+  cut, and the part is then marked `possible_fact_lost`.
+- Any screen flag keeps a part away from every AI: safe, but more work for a person.
+- Shared tables (rating units, hard-spec rule) are copied into blocks 6, 7, 8, the
+  generator and the checker; `tests/test_shared_copies.py` fails if they drift.
+- One approval covers all events, as the statement asks; per-event approval is future
+  work.
+- Block 14 (`recommend_leftover_stock_reuse`) gives no recommendation on generated data:
+  it needs transfer routes between plants, which the data does not have. Future scope.
+
+## Label check (9 December)
+
+Before the research, we checked that the generated labels are a reliable answer key.
+All 100 candidates of seed 42 (60 structured, 40 free-form texts) were labelled
+independently, with AI help, before the generator's labels were seen: **100% agreement,
+0 mismatches**, $0. Decision: accept the generated labels as the reference. Evidence:
+`research/hand_label_sheet.csv`, `research/results/hand_label_summary.json`,
+`comparison_results.csv`, `mismatch_report.csv` (no rows). `research/tools/check_gen.py`
+re-checks the key on every seed (37 checks pass on seed 2027).
 
 ## Open questions
 
-- Does generator label consistency remain at the same level across fresh seeds?
-- How reliably do the specification-matching methods interpret free-form dimensions, material aliases and rating units?
-- Which method provides the best accuracy, runtime and cost trade-off?
-- Does the selected method generalize to the mentor-provided dataset?
-- Would an additional independent human review without AI assistance confirm the same labels?
+- How does the agent behave with another model provider? Replies vary; we report 1-2
+  runs per setting.
+- Does the method hold on the mentor's dataset?
