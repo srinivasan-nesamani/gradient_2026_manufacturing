@@ -27,6 +27,7 @@ failed step still leaves a results.json marked "complete": false.
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,6 +50,7 @@ from research.simulator import (
     plan_from_switches,
     substitutes_from_key,
 )
+from research.techniques import Measured, run_techniques
 from research.tools.statement4_scores import score_events
 from usecase.run import ROOT, RunResult, run_usecase
 
@@ -162,6 +164,13 @@ def main() -> None:
         action="store_true",
         help="replay every scenario again (no durable checkpoints)",
     )
+    parser.add_argument(
+        "--techniques",
+        choices=["auto", "free", "off"],
+        default="auto",
+        help="measure the techniques on this data: auto = free ones, plus the "
+        "model ones when MODEL_PROVIDER is set; free = no model; off = none",
+    )
     args = parser.parse_args()
     data_dir = args.data_dir.resolve()
 
@@ -258,11 +267,85 @@ def main() -> None:
                 run,
                 checkpoints,
             )
+    if data_dir.exists():
+        lines += measured_rows(run_techniques(data_dir, args.techniques), shown)
     lines += techniques_rows(run)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {args.out}")
+    # The same scorecard as JSON, for a UI: summary bullets, then each section's
+    # notes and tables (rows keyed by the table's header).
+    json_out = args.out.with_suffix(".json")
+    json_out.write_text(
+        json.dumps(scorecard_json(lines), indent=1) + "\n", encoding="utf-8"
+    )
+    print(f"wrote {json_out}")
     if run.record.status == "failed":
         raise SystemExit(1)
+
+
+def measured_rows(rows: list[Measured], data: object) -> list[str]:
+    """The techniques measured with and without on this eval's data folder."""
+    if not rows:
+        return []
+    out = [
+        "",
+        f"## Techniques measured on this data (`{data}`)",
+        "",
+        "Test sets built from this data folder by research/techniques.py, each "
+        "measured with and without the technique; the result is the `In short` "
+        "line of its report under research/.techniques/.",
+        "",
+        "| Id | Technique | Test set | Result (with vs without) | Seconds |",
+        "|---|---|---|---|---|",
+    ]
+    out += [
+        f"| {r.id} | {r.technique} | {r.test_set} | {r.result.replace('|', '/')} "
+        f"| {r.seconds:.0f} |"
+        for r in rows
+    ]
+    return out
+
+
+def _cells(row: str) -> list[str]:
+    """Cells of one markdown table row, without bold marks."""
+    return [c.strip().replace("**", "") for c in row.strip().strip("|").split("|")]
+
+
+def scorecard_json(lines: list[str]) -> dict[str, Any]:
+    """The scorecard's markdown lines as JSON: {"title", "summary": [bullet text],
+    "sections": [{"title", "notes": [text], "tables": [{"columns", "rows"}]}]}.
+    Lines before the first "## " heading form the section "Results"."""
+    title = ""
+    summary: list[str] = []
+    sections: list[dict[str, Any]] = []
+    section: dict[str, Any] = {"title": "Results", "notes": [], "tables": []}
+    columns: list[str] | None = None
+    for line in lines:
+        if line.startswith("# "):
+            title = line[2:].strip()
+        elif line.startswith("## "):
+            if section["notes"] or section["tables"]:
+                sections.append(section)
+            section = {"title": line[3:].strip(), "notes": [], "tables": []}
+            columns = None
+        elif line.startswith("|"):
+            cells = _cells(line)
+            if columns is None:
+                columns = cells
+                section["tables"].append({"columns": columns, "rows": []})
+            elif not all(set(c) <= {"-", ":"} for c in cells):
+                section["tables"][-1]["rows"].append(
+                    dict(zip(columns, cells, strict=False))
+                )
+        else:
+            columns = None
+            if line.startswith("- ") and not sections and not section["tables"]:
+                summary.append(line[2:].strip())
+            elif line.strip():
+                section["notes"].append(line.strip())
+    if section["notes"] or section["tables"]:
+        sections.append(section)
+    return {"title": title, "summary": summary, "sections": sections}
 
 
 def switches_rows(
@@ -328,7 +411,7 @@ def techniques_rows(run: RunResult) -> list[str]:
     results.md, read now; O4 also shows this run's own trace (slowest steps)."""
     rows = [
         "",
-        "## Techniques: where each lives and its with/without result",
+        "## Techniques: where each lives and its saved research result",
         "",
         "Result = the `In short` line of the research results file, read by this "
         "eval (rerun the research script to update it). R = required (present, "

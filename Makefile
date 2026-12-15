@@ -6,6 +6,8 @@ export
 SEED ?= 42
 OUT ?= data/out
 DATA_DIR ?= data/out
+# make eval: auto = free technique measures + model ones when MODEL_PROVIDER is set; free; off
+TECHNIQUES ?= auto
 SAMPLE := examples/sample_reviews
 SAMPLE_DATA_DIR ?= $(SAMPLE)/data/out
 
@@ -16,7 +18,7 @@ help:
 	@echo "make check         format check, lint, types, tests (run before you push)"
 	@echo "make format        apply ruff formatting and safe lint fixes"
 	@echo "make data SEED=42 OUT=data/out   run data/generate.py (key goes to OUT/_key/)"
-	@echo "make eval DATA_DIR=data/out      unattended run -> research/results.json + scorecard.md"
+	@echo "make eval DATA_DIR=data/out      unattended run + techniques measured on that data -> research/results.json, scorecard.md, scorecard.json (TECHNIQUES=auto|free|off)"
 	@echo "make demo DATA_DIR=data/out      run usecase/usecase.yaml as a dry run"
 	@echo "make sample-data | sample-eval | sample-demo   the same for the worked sample"
 	@echo "make studio-api    start the Studio API on 127.0.0.1:8000 (demo/api)"
@@ -41,7 +43,7 @@ data:
 	uv run python data/generate.py --seed $(SEED) --out $(OUT)
 
 eval:
-	uv run python -m research.eval --data-dir $(DATA_DIR)
+	uv run python -m research.eval --data-dir $(DATA_DIR) --techniques $(TECHNIQUES)
 
 demo:
 	uv run python -m usecase.run usecase/usecase.yaml --dry-run --data-dir $(DATA_DIR)

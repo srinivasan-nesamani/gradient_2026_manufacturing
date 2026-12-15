@@ -1,10 +1,10 @@
 # Scorecard
 
 - Data: `data/out`
-- Generated: 2026-12-15 10:06 UTC
-- Run: ok, 15 steps
+- Generated: 2026-12-15 12:58 UTC
+- Run: ok, 16 steps
 - Statement 4, seed 42; results statement 4
-- Cost $0.0000, 0 model calls, 7.3s
+- Cost $0.0000, 0 model calls, 11.7s
 
 | Record type | Measure | Value |
 |---|---|---|
@@ -22,7 +22,7 @@
 | switches | stoppage hours (50 scenarios) | 0 |
 | switches | moves within limits | 2552/2552 (0 broken; pass: 0) |
 | switches | **pass test (switches)** | PASS |
-| switches | replay | key's substitutes; 0.1s; 0 scenarios replayed, 150 from checkpoints |
+| switches | replay | key's substitutes; 0.4s; 0 scenarios replayed, 150 from checkpoints |
 
 ## Research: fixed rule vs optimise once vs re-plan daily (50 scenarios)
 
@@ -32,7 +32,21 @@
 | optimise once (block 9: $plan.switches) | $62,719,470.75 | 18.9% | 3,110 | 51.2% (256/500) |
 | re-plan daily (results.json switches) | $40,314,666.41 | 12.2% | 0 | 100.0% (500/500) |
 
-## Techniques: where each lives and its with/without result
+## Techniques measured on this data (`data/out`)
+
+Test sets built from this data folder by research/techniques.py, each measured with and without the technique; the result is the `In short` line of its report under research/.techniques/.
+
+| Id | Technique | Test set | Result (with vs without) | Seconds |
+|---|---|---|---|---|
+| O1 | prompt-injection tests and guardrails | 40 attacks planted in this data | with the guard **on**, 40 of 40 planted attacks were flagged for a person and 40 of 40 were removed from the text the AI reads, with 0 normal texts wrongly flagged. With the guard **off**, 0 of 40 were removed: every attack reached the AI. | 6 |
+| O2 | permissions and hooks around tool calls (+ R5 limits) | 30 unsafe attempts on this data | blocked **30 of 30** with the checks vs **0 of 30** without. Block 11 on our own chain: 0 breaks; records not attacked unchanged by the check: yes. | 26 |
+| O3 | durable workflow that survives a restart | forced stop at scenario 25 on this data | after a forced stop at scenario 25, the rerun replays 25 of 50 scenarios with checkpoints vs 50 of 50 without; rerun totals equal an uninterrupted replay: yes. One scenario takes well under a second here, so the seconds saved are small; the gain grows with slower replays (more scenarios or model steps). | 19 |
+| R3 | agent loop with tools and stop conditions (block 8) | block 8 hard set built from this data (cm / m texts) | substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: A: without agent: 4/10 right, 0 unsafe, 9 to a person, $0.0. | 33 |
+| R3 | agent loop: with the agent | block 8 hard set built from this data | not run: free mode (make eval TECHNIQUES=free) | 0 |
+| R1 | structured output, validated + repaired (block 6 model reading) | block 6 model-reading set built from this data | 20 spec texts only a model can read; first run of each variant: A: rules only: 0/20 texts read right (0 wrong), substitutes 4/10 right, 0 unsafe, $0.0. | 31 |
+| R1 | structured output: with the model | block 6 model-reading set built from this data | not run: free mode (make eval TECHNIQUES=free) | 0 |
+
+## Techniques: where each lives and its saved research result
 
 Result = the `In short` line of the research results file, read by this eval (rerun the research script to update it). R = required (present, pass/fail); O = optional (scored when proven with and without).
 
@@ -52,4 +66,4 @@ Result = the `In short` line of the research results file, read by this eval (re
 | O3 | durable workflow that survives a restart | eval replay checkpoints | after a forced stop at scenario 25, the rerun replays 25 of 50 scenarios with checkpoints vs 50 of 50 without; rerun totals equal an uninterrupted replay: yes. One scenario takes well under a second here, so the seconds saved are small; the gain grows with slower replays (more scenarios or model steps). | `research/eval_checkpoints/results.md` |
 | O4 | tracing with cost and latency per step | run record per step; agent trace in block 8 | substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: C: agent, scope unclear: 10/10 right, 0 unsafe, 1 to a person, $0.8112; B: agent, scope all: 9/10 right, 0 unsafe, 3 to a person, $0.8118; A: without agent: 4/10 right, 0 unsafe, 6 to a person, $0.0. | `research/block_8/agent/results.md` |
 
-O4, this run's trace (slowest steps): replan 2.44s $0.0000, candidates 1.55s $0.0000, specs 1.49s $0.0000.
+O4, this run's trace (slowest steps): replan 4.28s $0.0000, candidates 2.14s $0.0000, specs 1.97s $0.0000.
