@@ -1235,6 +1235,10 @@ h1, h2, h3, h4 { margin: 0; }
 /* A step whose block usecase/usecase.yaml runs (src/lib/api.ts): a test run runs it for real */
 .step[data-ready] .ui-crd__head { box-shadow: inset 3px 0 0 var(--brand); border-radius: inherit; }
 .eco-live__stats { margin-bottom: 12px; }
+/* Pass test from make eval, and a line's scenario picker (LiveScorecard, LiveEventDetail) */
+.eco-score__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.eco-plan__pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 8px; }
+.eco-select { font: inherit; font-size: 13px; padding: 4px 8px; color: var(--page-fg, inherit); background: var(--page-surface); border: 1px solid var(--page-line); border-radius: 6px; }
 .eco-table .nowrap { white-space: nowrap; }
 
 /* ---------- Data model: the data dir's tables and their joins, as an ER diagram ---------- */

@@ -1,0 +1,197 @@
+{
+  "data_dir": "data/out",
+  "generated_at": "2026-12-15T10:34:34+00:00",
+  "run_id": "2026-12-15T10-33-59-053699Z",
+  "run_status": "ok",
+  "error": null,
+  "has_results": true,
+  "has_key": true,
+  "statement": 4,
+  "seed": 410,
+  "cost_usd": 0.0,
+  "model_calls": 0,
+  "runtime_s": 35.302,
+  "substitutes": {
+    "right": 10,
+    "total": 10,
+    "unsafe": 0,
+    "rejected_exact": 10,
+    "passes": true,
+    "events": [
+      {
+        "event_id": "EV01",
+        "ours": null,
+        "ours_recert": false,
+        "correct": null,
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": []
+      },
+      {
+        "event_id": "EV02",
+        "ours": "PRT00474",
+        "ours_recert": false,
+        "correct": "PRT00474",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "late_substitute"
+        ]
+      },
+      {
+        "event_id": "EV03",
+        "ours": "PRT00020",
+        "ours_recert": false,
+        "correct": "PRT00020",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "multi_level",
+          "same_line"
+        ]
+      },
+      {
+        "event_id": "EV04",
+        "ours": "PRT00948",
+        "ours_recert": false,
+        "correct": "PRT00948",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "late_substitute",
+          "quality_hold"
+        ]
+      },
+      {
+        "event_id": "EV05",
+        "ours": "PRT00844",
+        "ours_recert": true,
+        "correct": "PRT00844",
+        "correct_recert": true,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "recert"
+        ]
+      },
+      {
+        "event_id": "EV06",
+        "ours": "PRT01140",
+        "ours_recert": false,
+        "correct": "PRT01140",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "multi_level",
+          "same_line"
+        ]
+      },
+      {
+        "event_id": "EV07",
+        "ours": "PRT01470",
+        "ours_recert": false,
+        "correct": "PRT01470",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": []
+      },
+      {
+        "event_id": "EV08",
+        "ours": "PRT00205",
+        "ours_recert": true,
+        "correct": "PRT00205",
+        "correct_recert": true,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "recert"
+        ]
+      },
+      {
+        "event_id": "EV09",
+        "ours": "PRT00573",
+        "ours_recert": false,
+        "correct": "PRT00573",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": []
+      },
+      {
+        "event_id": "EV10",
+        "ours": "PRT00306",
+        "ours_recert": false,
+        "correct": "PRT00306",
+        "correct_recert": false,
+        "right": true,
+        "unsafe": false,
+        "rejected_exact": true,
+        "tags": [
+          "multi_level",
+          "quality_hold"
+        ]
+      }
+    ]
+  },
+  "switches": {
+    "scrap": 42544683.87,
+    "fixed_scrap": 409283182.83,
+    "scrap_share": 0.10394925971749827,
+    "scrap_ok": true,
+    "hours": 0,
+    "zero_pairs": 600,
+    "pairs": 600,
+    "zero_share": 1.0,
+    "moves": 3239,
+    "broken": 0,
+    "broken_examples": [],
+    "passes": true
+  },
+  "research": [
+    {
+      "id": "fixed_rule",
+      "label": "Fixed rule (statement baseline)",
+      "scrap": 409283182.83,
+      "scrap_share": 1.0,
+      "hours": 7412,
+      "zero_pairs": 297,
+      "pairs": 600,
+      "zero_share": 0.495
+    },
+    {
+      "id": "plan_once",
+      "label": "Optimise once on scenario 0",
+      "scrap": 72252216.54,
+      "scrap_share": 0.17653355811106147,
+      "hours": 4142,
+      "zero_pairs": 313,
+      "pairs": 600,
+      "zero_share": 0.5216666666666666
+    },
+    {
+      "id": "replan_daily",
+      "label": "Re-plan every day (results.json)",
+      "scrap": 42544683.87,
+      "scrap_share": 0.10394925971749827,
+      "hours": 0,
+      "zero_pairs": 600,
+      "pairs": 600,
+      "zero_share": 1.0
+    }
+  ]
+}
