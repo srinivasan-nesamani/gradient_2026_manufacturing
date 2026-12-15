@@ -293,6 +293,7 @@ export const businessAreas: BusinessArea[] = [
         kpis: ["Usable stock days", "Quality hold units", "Substitute lead time days"],
         blocks: [
           sb("usable_stock", "Usable stock", "aggregate", "on_hand − quality_hold, plus on_order by last delivery"),
+          sb("recommend_leftover_stock_reuse", "recommend_leftover_stock_reuse", "compare", "Moves a switched plant's old-part surplus to another plant's short batch", []),
           sb("arrival_guard", "Expected-arrival guard", "check", "No switch before the substitute can arrive", [
             { key: "limit", label: "Arrival buffer", type: "number", unit: "days", min: 0, max: 14, step: 1 },
           ]),
@@ -452,10 +453,11 @@ export const ecoTemplate: Template = {
     { id: "prepare", type: "prepare_drafts", column: 5, y: 40, config: {}, description: "Stage 6 · Events a person must decide get no drafts." },
     { id: "notice", type: "draft_change_notice", column: 5, y: 260, config: { max_move_per_day: 3 }, description: "Stage 6 · A change notice for each affected line." },
     { id: "po", type: "draft_purchase_order", column: 5, y: 480, config: {} },
-    { id: "write", type: "outbox", column: 5, y: 700, config: { target: "Outbox", dryRun: "Dry run first" }, title: "Write to the outbox", description: "Dry run: drafts are planned, nothing is written." },
+    { id: "reuse", type: "recommend_leftover_stock_reuse", column: 5, y: 700, config: {}, description: "After the switch · Recommends moving usable old-part surplus to another plant's batch that would stop; needs transfer routes." },
+    { id: "write", type: "outbox", column: 5, y: 920, config: { target: "Outbox", dryRun: "Dry run first" }, title: "Write to the outbox", description: "Dry run: drafts are planned, nothing is written." },
   ],
   edges: [
-    ...chain("trigger", "load", "explode", "graph", "trace", "screen", "read", "match", "agent", "approve", "plan", "replan", "limits", "prepare", "notice", "po", "write"),
+    ...chain("trigger", "load", "explode", "graph", "trace", "screen", "read", "match", "agent", "approve", "plan", "replan", "limits", "prepare", "notice", "po", "reuse", "write"),
     ["approve", "rejected", "fail"],
     ["limits", "rollback", "fail"],
   ],

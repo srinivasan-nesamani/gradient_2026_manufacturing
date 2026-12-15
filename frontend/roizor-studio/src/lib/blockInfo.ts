@@ -49,6 +49,7 @@ const byType: Record<string, string> = {
   prepare_drafts: "Decides which events get drafts: only those with a substitute and status ok. Events a person must still decide get no notice and no order, and are listed as waiting.",
   draft_change_notice: "Writes one change notice per affected line to the outbox: the old part, the substitute and the switch batch.",
   draft_purchase_order: "Writes one purchase order per event to the outbox: each plant's need from the switch to the horizon, plus the old part's safety stock.",
+  recommend_leftover_stock_reuse: "Replays scenario 0 with the checked switch points. Where a batch would stop for want of the old part, recommends moving another plant's usable surplus (after its line switched) over a confirmed transfer route – only if the whole shortfall arrives in time and no batch that ran before stops. Recommends only; moves nothing.",
 };
 
 const bySubjectType: Record<SubjectBlockType, string> = {

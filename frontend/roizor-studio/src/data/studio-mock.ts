@@ -384,6 +384,10 @@ export const outputExamples: Record<string, Record<string, [string, unknown]>> =
   prepare_drafts: { notice_events: ["array<event>", [{ event_id: "EV01", substitute: "PRT00104" }]], waiting_for_person: ["array<string>", ["EV07"]] },
   draft_change_notice: { notices: ["array<string>", ["change_notice_EV01_L09.md"]] },
   draft_purchase_order: { orders: ["array<string>", ["purchase_order_EV01.md"]] },
+  recommend_leftover_stock_reuse: {
+    recommendations: ["array<recommendation>", [{ event_id: "EV03", old_part_id: "PRT00784", source_plant_id: "PL1", destination_plant_id: "PL2", destination_line_id: "L07", destination_batch_no: 58, recommended_units: 120, reused_stock_value: "1430.40" }]],
+    count: ["number", 1],
+  },
 };
 
 /* ---------- The use case ---------- */

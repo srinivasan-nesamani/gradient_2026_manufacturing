@@ -112,6 +112,23 @@ export type LineDetail = {
   checks: { scenario_id: number; date: string; check: string; before: string; after: string; action: string }[];
 };
 
+/** recommend_leftover_stock_reuse: one accepted cross-plant allocation of the old part's usable surplus */
+export type LeftoverReuse = {
+  event_id: string;
+  old_part_id: string;
+  source_plant_id: string;
+  source_line_id: string;
+  destination_plant_id: string;
+  destination_line_id: string;
+  destination_batch_no: number;
+  release_date: string;
+  arrival_date: string;
+  recommended_units: number;
+  remaining_surplus_units: number;
+  reused_stock_value: string;
+  evidence: { source: string; id: string; quote: string | null }[];
+};
+
 export type ChosenEvent = {
   event_id: string;
   substitute: string | null;

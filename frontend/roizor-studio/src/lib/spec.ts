@@ -36,6 +36,8 @@ export type Spec = {
   owner: string;
   /** The canvas, as last left */
   graph: Graph | null;
+  /** Blocks added to the template since, already offered to this canvas (src/lib/flow.ts upgradeGraph) */
+  upgrades?: string[];
   /** Where it is in its life (src/lib/lifecycle.ts); a draft until promoted */
   stage?: Stage;
   /** When it went to the sandbox, and live */
