@@ -56,6 +56,31 @@ export type ApiApproval = { id: string; question: string; step_id: string | null
 export type ApiApprovalAnswered = ApiApproval & { approved: boolean; by: string; note: string; answered_at: string };
 export type ApiJobStep = { step_id: string; block: string | null; status: ApiStepStatus; seconds: number | null; error?: string | null };
 
+/** What one block did in a run (contract/record.py BlockRecord): its reads and writes, model calls, decisions and notes */
+export type ApiStoreEvent = { kind: string; target: string; rows?: number | null; detail: string };
+export type ApiBlockRecord = {
+  block?: string;
+  dry_run?: boolean;
+  reads?: ApiStoreEvent[];
+  writes?: ApiStoreEvent[];
+  model_calls?: { purpose?: string; input_tokens: number; output_tokens: number; cost_usd: number }[];
+  cost_usd?: number;
+  decisions?: { subject: string; decision: string; reason: string }[];
+  notes?: string[];
+};
+/** One step of a run record (contract/record.py StepRecord) */
+export type ApiStepRecord = {
+  step_id: string;
+  kind?: "block" | "approval";
+  block: string | null;
+  settings?: Record<string, unknown>;
+  status: string;
+  seconds?: number;
+  record?: ApiBlockRecord | null;
+  approval?: { question: string; approved: boolean | null; how: string } | null;
+  error?: string | null;
+};
+
 export type ApiJob = {
   job_id: string;
   run_id: string | null;
@@ -72,7 +97,7 @@ export type ApiJob = {
   log?: string[];
   outputs?: Record<string, Record<string, unknown>>;
   /** The run record (steps with their decisions and planned writes) */
-  record?: { model?: string; total_model_calls?: number; total_cost_usd?: number; steps?: { step_id: string; block: string | null; status: string; record?: { writes?: { kind: string; target: string; detail: string }[]; decisions?: { subject: string; decision: string; reason: string }[] } | null }[] } | null;
+  record?: { model?: string; total_model_calls?: number; total_cost_usd?: number; steps?: ApiStepRecord[] } | null;
   /** One row per event x line: the plan and what re-planning did across the scenarios */
   digest?: { lines: SwitchLine[] } | null;
 };

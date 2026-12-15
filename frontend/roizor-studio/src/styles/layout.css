@@ -586,6 +586,20 @@ h1, h2, h3, h4 { margin: 0; }
 .runs__skip { color: var(--page-muted); flex: none; }
 .runs__err { color: var(--run-err); flex: none; }
 .runs__queued { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px dashed var(--page-dot); box-sizing: border-box; }
+.runs__out { padding: 4px 0 10px 22px; }
+
+/* A block's output in a real run (StepOutput): its record, its notes and the output it handed on */
+.stepout { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.stepout > button { align-self: flex-start; }
+.stepout__stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.stepout__notes { margin: 0; padding: 8px 10px; list-style: none; border-left: 2px solid var(--page-line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.stepout__fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.stepout__field { display: contents; }
+.stepout__field dt { color: var(--page-muted); }
+.stepout__field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.stepout__counts { margin-top: 4px; }
+.stepout__decisions summary { cursor: pointer; }
+.stepout__decisions ul { margin: 6px 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 
 /* Timeline: a bar per step, from when it started, as long as it took */
 .timeline { display: grid; gap: 4px; }
