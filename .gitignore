@@ -42,3 +42,4 @@ node_modules/
 AGENTS.md
 CLAUDE.md
 docs/DESIGN.md
+.claude/

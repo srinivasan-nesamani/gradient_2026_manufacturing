@@ -17,10 +17,10 @@
 | events | substitute failing a hard spec | 0 (pass: 0) |
 | events | rejected list exact | 10/10 |
 | events | **pass test (substitutes)** | PASS |
-| switches | total scrap vs fixed rule | $40,314,666.41 vs $331,186,074.95 = 12.2% (pass: <= 50%) ok |
-| switches | zero stoppage, scenario x line pairs | 500/500 = 100.0% (pass: >= 90%) |
+| switches | total scrap vs fixed rule | $42,544,683.87 vs $409,283,182.83 = 10.4% (pass: <= 50%) ok |
+| switches | zero stoppage, scenario x line pairs | 600/600 = 100.0% (pass: >= 90%) |
 | switches | stoppage hours (50 scenarios) | 0 |
-| switches | moves within limits | 2552/2552 (0 broken; pass: 0) |
+| switches | moves within limits | 3239/3239 (0 broken; pass: 0) |
 | switches | **pass test (switches)** | PASS |
 | switches | replay | key's substitutes; 0.4s; 0 scenarios replayed, 150 from checkpoints |
 

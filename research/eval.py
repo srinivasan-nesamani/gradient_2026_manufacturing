@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -178,6 +179,24 @@ def main() -> None:
         USECASE, data_dir=data_dir, unattended=True, results_out=args.results_out
     )
     shown = data_dir.relative_to(ROOT) if data_dir.is_relative_to(ROOT) else data_dir
+    # The same numbers as scorecard.md, as data: the Studio's Switchover page reads it
+    card: dict[str, Any] = {
+        "data_dir": Path(shown).as_posix(),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "run_id": run.record.run_id,
+        "run_status": run.record.status,
+        "error": run.record.error,
+        "has_results": args.results_out.exists(),
+        "has_key": key_path(data_dir).exists(),
+        "statement": None,
+        "seed": None,
+        "cost_usd": None,
+        "model_calls": None,
+        "runtime_s": None,
+        "substitutes": None,
+        "switches": None,
+        "research": [],
+    }
     lines = [
         "# Scorecard",
         "",
@@ -196,6 +215,13 @@ def main() -> None:
     else:
         results = load_results(args.results_out)
         key = load_key(data_dir)  # only after the run, and only here
+        card.update(
+            statement=key.statement,
+            seed=key.seed,
+            cost_usd=results.cost_usd,
+            model_calls=results.model_calls,
+            runtime_s=results.runtime_s,
+        )
         lines += [
             f"- Statement {key.statement}, seed {key.seed}; results statement "
             f"{results.statement}",
@@ -258,6 +284,14 @@ def main() -> None:
                 f"| events | **pass test (substitutes)** | "
                 f"{'PASS' if s.passes else 'FAIL'} |",
             ]
+            card["substitutes"] = {
+                "right": s.right,
+                "total": s.total,
+                "unsafe": s.unsafe,
+                "rejected_exact": s.rejected_exact,
+                "passes": s.passes,
+                "events": [asdict(e) for e in s.events],
+            }
         if "events" in key.records and "switches" in results.records:
             checkpoints = None if args.no_checkpoint else Checkpoints(CHECKPOINTS)
             lines += switches_rows(
@@ -266,6 +300,7 @@ def main() -> None:
                 as_dicts(results.records["switches"]),
                 run,
                 checkpoints,
+                card,
             )
     if data_dir.exists():
         lines += measured_rows(run_techniques(data_dir, args.techniques), shown)
@@ -354,9 +389,11 @@ def switches_rows(
     switches: list[dict[str, Any]],
     run: RunResult,
     checkpoints: Checkpoints | None,
+    card: dict[str, Any] | None = None,
 ) -> list[str]:
     """Pass-test rows for switches and the research table (statement "Research
-    question"), replayed with the key's substitutes like the judges."""
+    question"), replayed with the key's substitutes like the judges. With `card`,
+    the same numbers also go into it as data (scorecard.json)."""
     started = time.perf_counter()
     replay = Replay(data_dir, substitutes_from_key(key_events))
     fixed = replay.fixed_rule(checkpoints=checkpoints)
@@ -403,6 +440,38 @@ def switches_rows(
         rows.append(_method("optimise once (block 9: $plan.switches)", once, fixed))
     rows.append(_method("re-plan daily (results.json switches)", ours, fixed))
     rows += [f"- limit break: {b}" for b in broken[:10]]
+    if card is not None:
+        card["switches"] = {
+            "scrap": float(ours.scrap),
+            "fixed_scrap": float(fixed.scrap),
+            "scrap_share": float(ours.scrap / fixed.scrap) if fixed.scrap else None,
+            "scrap_ok": ours.scrap_ok(fixed),
+            "hours": ours.hours,
+            "zero_pairs": ours.zero_pairs,
+            "pairs": ours.pairs,
+            "zero_share": ours.zero_share,
+            "moves": moves,
+            "broken": len(broken),
+            "broken_examples": broken[:10],
+            "passes": passes,
+        }
+        methods = [("fixed_rule", "Fixed rule (statement baseline)", fixed)]
+        if once is not None:
+            methods.append(("plan_once", "Optimise once on scenario 0", once))
+        methods.append(("replan_daily", "Re-plan every day (results.json)", ours))
+        card["research"] = [
+            {
+                "id": method,
+                "label": label,
+                "scrap": float(r.scrap),
+                "scrap_share": float(r.scrap / fixed.scrap) if fixed.scrap else None,
+                "hours": r.hours,
+                "zero_pairs": r.zero_pairs,
+                "pairs": r.pairs,
+                "zero_share": r.zero_share,
+            }
+            for method, label, r in methods
+        ]
     return rows
 
 

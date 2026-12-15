@@ -13,6 +13,21 @@
       "port": 8000
     },
     {
+      "name": "studio-api-8011",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "demo.api", "--port", "8011"],
+      "port": 8011,
+      "autoPort": false
+    },
+    {
+      "name": "studio-web-5174",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend/roizor-studio", "run", "dev", "--", "--port", "5174", "--strictPort", "--bypass-lock"],
+      "env": { "STUDIO_API_PORT": "8011" },
+      "port": 5174,
+      "autoPort": false
+    },
+    {
       "name": "roizor-studio-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend/roizor-studio", "run", "dev"],

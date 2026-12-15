@@ -163,6 +163,8 @@ export type ChosenEvent = {
   decided_by: string;
   status: string;
   reasons: string[];
+  /** What choose_substitute's agent did for this event; null when it didn't run */
+  agent?: { checked_parts: string[]; verdict: "confirm" | "question" | null; proposals_used: string[]; stop: string; steps: number; tool_calls: string[]; cost_usd: number } | null;
 };
 
 export type ApiRecordSummary = {
@@ -222,7 +224,59 @@ export const api = {
   activeRun: () => call<{ job: ApiJob | null }>("/runs/active"),
   dataModel: () => call<ApiDataModel>("/data-model"),
   line: (jobId: string, eventId: string, lineId: string) => call<LineDetail>(`/runs/${jobId}/lines/${eventId}/${lineId}`),
+  /** The newest run on the API, in full (shown again after a reload), or null */
+  latestRun: () => call<{ job: ApiJob | null }>("/runs/latest"),
+  /** results.json of a run, as make eval writes it, unclipped */
+  results: (jobId: string) => call<Record<string, unknown>>(`/runs/${jobId}/results`),
+  /** research/scorecard.json from the last make eval, and whether the Studio's own eval is running */
+  scorecard: () => call<{ scorecard: ApiScorecard | null; eval: ApiEvalState }>("/scorecard"),
+  startEval: (body: { data_dir?: string } = {}) => call<{ running: boolean; data_dir: string }>("/eval", { method: "POST", body: JSON.stringify(body) }),
 };
+
+/** research/scorecard.json: what make eval measured against the answer key (research/eval.py) */
+export type ApiEventScore = {
+  event_id: string;
+  ours: string | null;
+  ours_recert: boolean | null;
+  correct: string | null;
+  correct_recert: boolean;
+  right: boolean;
+  unsafe: boolean;
+  rejected_exact: boolean;
+  tags: string[];
+};
+export type ApiMethod = { id: string; label: string; scrap: number; scrap_share: number | null; hours: number; zero_pairs: number; pairs: number; zero_share: number };
+export type ApiScorecard = {
+  data_dir: string;
+  generated_at: string;
+  run_id: string | null;
+  run_status: string;
+  error: string | null;
+  has_results: boolean;
+  has_key: boolean;
+  statement: number | null;
+  seed: number | null;
+  cost_usd: number | null;
+  model_calls: number | null;
+  runtime_s: number | null;
+  substitutes: { right: number; total: number; unsafe: number; rejected_exact: number; passes: boolean; events: ApiEventScore[] } | null;
+  switches: {
+    scrap: number;
+    fixed_scrap: number;
+    scrap_share: number | null;
+    scrap_ok: boolean;
+    hours: number;
+    zero_pairs: number;
+    pairs: number;
+    zero_share: number;
+    moves: number;
+    broken: number;
+    broken_examples: string[];
+    passes: boolean;
+  } | null;
+  research: ApiMethod[];
+};
+export type ApiEvalState = { running: boolean; data_dir: string | null; started_at: string | null; error: string | null; tail: string[] };
 
 /** The data dir's tables as GET /api/data-model reads them: columns with DuckDB's types, row counts, meta.json */
 export type ApiTable = { name: string; file: string; rows: number; columns: { name: string; type: string }[] };
@@ -356,8 +410,20 @@ export async function refreshActiveJob(): Promise<ApiJob | null> {
   }
 }
 
+/** After a reload: the API's newest finished run, so the pages show its real outputs again without a new run */
+async function restoreLastJob() {
+  if (backend.lastJob) return;
+  try {
+    const { job } = await api.latestRun();
+    if (job && job.status !== "running" && job.status !== "waiting" && !backend.lastJob) set({ lastJob: job });
+  } catch {
+    /* an older API without /runs/latest: run again to see outputs */
+  }
+}
+
 let watching: number | undefined;
 function watchActiveJob() {
+  void restoreLastJob();
   if (watching !== undefined) return;
   const tick = () => {
     void refreshActiveJob().finally(() => {

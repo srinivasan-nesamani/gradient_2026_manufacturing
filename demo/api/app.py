@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -21,10 +23,14 @@ from usecase.run import ROOT, load_usecase, run_usecase
 
 USECASE_PATH = ROOT / "usecase" / "usecase.yaml"
 RUNS_DIR = ROOT / "runs"
-MAX_LIST = 200  # a longer output list is sent as a summary (count, sample, value counts)
+MAX_LIST = (
+    200  # a longer output list is sent as a summary (count, sample, value counts)
+)
 SAMPLE = 25  # rows of a summarised list sent as its sample
 MAX_DISTINCT = 12  # a text field with at most this many values gets value counts
-MAX_TAGS = 20  # a longer word list is a setting kept in usecase.yaml, not edited on the canvas
+MAX_TAGS = (
+    20  # a longer word list is a setting kept in usecase.yaml, not edited on the canvas
+)
 
 app = FastAPI(title="ROIzor Studio API", version="0.1.0")
 
@@ -104,13 +110,21 @@ def _model_info() -> dict[str, Any]:
     Never a key or an endpoint. Building the client makes no call."""
     try:
         model = make_model()
-    except (ModelError, ValueError) as e:  # e.g. a missing key: the message names it, never a value
+    except (
+        ModelError,
+        ValueError,
+    ) as e:  # e.g. a missing key: the message names it, never a value
         return {"configured": False, "error": str(e)}
     except Exception as e:  # a missing SDK and the like
         return {"configured": False, "error": f"{type(e).__name__}: {e}"}
     if model is None:
         return {"configured": False, "error": None}
-    return {"configured": True, "label": model.label, "budget_usd": model.budget.cap_usd, "error": None}
+    return {
+        "configured": True,
+        "label": model.label,
+        "budget_usd": model.budget.cap_usd,
+        "error": None,
+    }
 
 
 @app.get("/api/health")
@@ -152,7 +166,11 @@ def _describe_tables(data_dir: Path) -> dict[str, Any]:
     and the document folders are never read; meta.json is returned as is (it is not the answer key)."""
     import duckdb
 
-    files = sorted(p for p in data_dir.iterdir() if p.is_file() and p.suffix.lower() in _TABLE_READERS)
+    files = sorted(
+        p
+        for p in data_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in _TABLE_READERS
+    )
     stamp = max((p.stat().st_mtime for p in files), default=0.0)
     key = (str(data_dir), stamp)
     if key in _tables_cache:
@@ -162,13 +180,27 @@ def _describe_tables(data_dir: Path) -> dict[str, Any]:
     try:
         for path in files:
             src = f"{_TABLE_READERS[path.suffix.lower()]}('{str(path).replace(chr(39), chr(39) * 2)}')"
-            columns = [{"name": r[0], "type": r[1]} for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
+            columns = [
+                {"name": r[0], "type": r[1]}
+                for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()
+            ]
             rows = con.execute(f"SELECT count(*) FROM {src}").fetchone()
-            tables.append({"name": path.stem, "file": path.name, "rows": int(rows[0]) if rows else 0, "columns": columns})
+            tables.append(
+                {
+                    "name": path.stem,
+                    "file": path.name,
+                    "rows": int(rows[0]) if rows else 0,
+                    "columns": columns,
+                }
+            )
     finally:
         con.close()
     meta_path = data_dir / "meta.json"
-    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
+    meta = (
+        json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta_path.is_file()
+        else None
+    )
     result = {"tables": tables, "meta": meta}
     _tables_cache.clear()
     _tables_cache[key] = result
@@ -180,8 +212,14 @@ def data_model(data_dir: str | None = None) -> dict[str, Any]:
     uc = _usecase()
     path = _data_dir(data_dir, uc.data_dir)
     if not path.is_dir():
-        raise HTTPException(404, f"{path.relative_to(ROOT.resolve()).as_posix()} has no data yet: run make data")
-    return {"data_dir": path.relative_to(ROOT.resolve()).as_posix(), **_describe_tables(path)}
+        raise HTTPException(
+            404,
+            f"{path.relative_to(ROOT.resolve()).as_posix()} has no data yet: run make data",
+        )
+    return {
+        "data_dir": path.relative_to(ROOT.resolve()).as_posix(),
+        **_describe_tables(path),
+    }
 
 
 @app.get("/api/blocks")
@@ -223,7 +261,9 @@ class ApprovalAnswer(BaseModel):
     note: str = Field(default="", max_length=500)
 
 
-APPROVAL_TIMEOUT_S = 60 * 60  # a normal run waits this long for an answer, then counts it as denied
+APPROVAL_TIMEOUT_S = (
+    60 * 60
+)  # a normal run waits this long for an answer, then counts it as denied
 
 
 def _summarise(items: list[Any]) -> dict[str, Any]:
@@ -241,7 +281,12 @@ def _summarise(items: list[Any]) -> dict[str, Any]:
                     seen[str(v)] = seen.get(str(v), 0) + 1
                 if len(seen) <= MAX_DISTINCT:
                     counts[key] = seen
-    return {"__summary__": True, "count": len(items), "sample": items[:SAMPLE], "counts": counts}
+    return {
+        "__summary__": True,
+        "count": len(items),
+        "sample": items[:SAMPLE],
+        "counts": counts,
+    }
 
 
 def _clip(value: Any) -> Any:
@@ -275,6 +320,8 @@ class Job:
         self.outputs: dict[str, Any] = {}
         # Unclipped outputs (server side only: per-line switch records are read from here)
         self.full: dict[str, Any] = {}
+        # results.json as the runner builds it from usecase.yaml's `results:` (newest run only, like `full`)
+        self.results: dict[str, Any] | None = None
         self.digest: dict[str, Any] | None = None
         self.blocks = {s.block: s.id for s in steps if getattr(s, "block", None)}
         # Live progress, from the runner's one summary line per step
@@ -299,12 +346,18 @@ class Job:
 
     def ask(self, prompt: str) -> str:
         """The runner's question at an approval (a normal run only): wait for the Studio's answer."""
-        question = prompt.strip().removeprefix("APPROVAL:").removesuffix("[y/N]").strip()
+        question = (
+            prompt.strip().removeprefix("APPROVAL:").removesuffix("[y/N]").strip()
+        )
         step = next((s for s in self.steps if s["status"] == "running"), None)
         # What to decide on: the lines the step before printed (choose_substitute prints the
         # substitutes table to approve), i.e. the log between the last two step summaries
         marks = [i for i, line in enumerate(self.log) if _SUMMARY.match(line.strip())]
-        context = self.log[marks[-2] + 1 if len(marks) > 1 else 0 : marks[-1]] if marks else []
+        context = (
+            self.log[marks[-2] + 1 if len(marks) > 1 else 0 : marks[-1]]
+            if marks
+            else []
+        )
         context = [line.removeprefix("    ") for line in context if line.strip()][-60:]
         self._answer = None
         self._answered.clear()
@@ -321,7 +374,11 @@ class Job:
         self.status = "waiting"
         self.log.append(f"    waiting for approval: {question}")
         got = self._answered.wait(APPROVAL_TIMEOUT_S)
-        answer = self._answer if got and self._answer else ApprovalAnswer(approved=False, note="no answer in time")
+        answer = (
+            self._answer
+            if got and self._answer
+            else ApprovalAnswer(approved=False, note="no answer in time")
+        )
         self.approvals.append(
             {
                 **self.pending,
@@ -332,7 +389,9 @@ class Job:
             }
         )
         who = f" by {answer.by}" if answer.by else ""
-        self.log.append(f"    {'approved' if answer.approved else 'denied'} in the Studio{who}{f': {answer.note}' if answer.note else ''}")
+        self.log.append(
+            f"    {'approved' if answer.approved else 'denied'} in the Studio{who}{f': {answer.note}' if answer.note else ''}"
+        )
         if step:
             step["status"] = "running"
         self.pending = None
@@ -353,7 +412,8 @@ class Job:
             "error": self.error,
             "started_at": self.started_at.isoformat(),
             "ms": self.ms,
-            "data_dir": str(self.data_dir.relative_to(ROOT)),
+            # forward slashes on every OS, the same as make eval's scorecard writes it
+            "data_dir": self.data_dir.relative_to(ROOT).as_posix(),
             "dry_run": self.dry_run,
             "steps": self.steps,
             "pending_approval": self.pending,
@@ -385,7 +445,9 @@ def _switch_digest(job: Job) -> dict[str, Any] | None:
     lines = []
     for p in plans:
         rows = by_line.get((p["event_id"], p["line_id"]), [])
-        finals_at = [r["switch_batch_no"] for r in rows if r["switch_batch_no"] is not None]
+        finals_at = [
+            r["switch_batch_no"] for r in rows if r["switch_batch_no"] is not None
+        ]
         lines.append(
             {
                 **p,
@@ -408,9 +470,17 @@ def run_line(job_id: str, event_id: str, line_id: str) -> dict[str, Any]:
     job = _jobs.get(job_id)
     if job is None:
         raise HTTPException(404, "no such run on this server")
+
     def pick(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
-        return [r for r in rows or [] if r.get("event_id") == event_id and r.get("line_id") == line_id]
-    switches = job.of("check_switch_limits").get("switches") or job.of("replan_switchover").get("switches")
+        return [
+            r
+            for r in rows or []
+            if r.get("event_id") == event_id and r.get("line_id") == line_id
+        ]
+
+    switches = job.of("check_switch_limits").get("switches") or job.of(
+        "replan_switchover"
+    ).get("switches")
     return {
         "event_id": event_id,
         "line_id": line_id,
@@ -443,8 +513,12 @@ def _run(job: Job) -> None:
         record = result.record
         job.run_id = record.run_id
         job.record = record.model_dump(mode="json")
-        job.full = {step_id: out.model_dump(mode="json") for step_id, out in result.outputs.items()}
+        job.full = {
+            step_id: out.model_dump(mode="json")
+            for step_id, out in result.outputs.items()
+        }
         job.outputs = {step_id: _clip(out) for step_id, out in job.full.items()}
+        job.results = result.results.model_dump(mode="json") if result.results else None
         job.digest = _switch_digest(job)
         # The record is the truth once the run is over
         by_id = {s.step_id: s for s in record.steps}
@@ -477,11 +551,16 @@ def start_run(req: RunRequest) -> dict[str, Any]:
     known = {s.id for s in uc.steps}
     unknown = sorted(set(req.overrides) - known)
     if unknown:
-        raise HTTPException(400, f"no step with id {', '.join(unknown)} in usecase.yaml")
+        raise HTTPException(
+            400, f"no step with id {', '.join(unknown)} in usecase.yaml"
+        )
     if not _lock.acquire(blocking=False):
         raise HTTPException(409, "a run is already going; wait for it to finish")
-    for old in _jobs.values():  # keep full outputs (650-record lists) for the newest run only
+    for (
+        old
+    ) in _jobs.values():  # keep full outputs (650-record lists) for the newest run only
         old.full = {}
+        old.results = None
     job = Job(req, data_dir, list(uc.steps))
     _jobs[job.id] = job
     threading.Thread(target=_run, args=(job,), daemon=True).start()
@@ -497,8 +576,119 @@ def active_run() -> dict[str, Any]:
     return {"job": job.view(full=False) if job else None}
 
 
+@app.get("/api/runs/latest")
+def latest_run() -> dict[str, Any]:
+    """The newest run on this server, finished or not, in full: the Studio shows it again after a
+    page reload. None until a run starts (runs live in memory: an API restart forgets them)."""
+    job = max(_jobs.values(), key=lambda j: j.started_at) if _jobs else None
+    return {"job": job.view() if job else None}
+
+
+@app.get("/api/runs/{job_id}/results")
+def run_results(job_id: str) -> dict[str, Any]:
+    """results.json for a run, as `make eval` writes it (usecase.yaml's `results:` mapping), unclipped."""
+    job = _jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such run on this server")
+    if job.results is None:
+        raise HTTPException(
+            409,
+            "this run has no results: it is still going, it failed before its results, or a newer run replaced them",
+        )
+    return job.results
+
+
+# ---------- make eval (research/eval.py) and its scorecard ----------
+
+SCORECARD_JSON = ROOT / "research" / "scorecard.json"
+
+
+class EvalRequest(BaseModel):
+    data_dir: str | None = None
+
+
+class _Eval:
+    """The one `make eval` the Studio started, if any: it runs research/eval.py in its own process."""
+
+    lock = threading.Lock()
+    running = False
+    data_dir: str | None = None
+    started_at: str | None = None
+    error: str | None = None
+    tail: list[str] = []
+
+
+def _run_eval(data_dir: Path) -> None:
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "research.eval", "--data-dir", str(data_dir)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60 * 60,
+            check=False,
+        )
+        _Eval.tail = (done.stdout + done.stderr).splitlines()[-20:]
+        _Eval.error = (
+            None
+            if done.returncode == 0
+            else f"make eval exited with code {done.returncode}"
+        )
+    except (
+        Exception
+    ) as e:  # a timeout or a missing interpreter: report it, never crash the API
+        _Eval.error = f"{type(e).__name__}: {e}"
+    finally:
+        _Eval.running = False
+        _Eval.lock.release()
+
+
+@app.get("/api/scorecard")
+def scorecard() -> dict[str, Any]:
+    """research/scorecard.json (written by make eval: the pass test against the answer key and the
+    research table), and whether the Studio's own eval is still running."""
+    card: Any = None
+    if SCORECARD_JSON.exists():
+        try:
+            card = json.loads(SCORECARD_JSON.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            card = None
+            _Eval.error = _Eval.error or f"research/scorecard.json can't be read: {e}"
+    return {
+        "scorecard": card,
+        "eval": {
+            "running": _Eval.running,
+            "data_dir": _Eval.data_dir,
+            "started_at": _Eval.started_at,
+            "error": _Eval.error,
+            "tail": _Eval.tail,
+        },
+    }
+
+
+@app.post("/api/eval", status_code=202)
+def start_eval(req: EvalRequest) -> dict[str, Any]:
+    """Runs make eval (research/eval.py) on a data dir, unattended: a dry run of usecase.yaml, results.json,
+    then the score against _key/answer_key.json and the 50-scenario replay. Poll GET /api/scorecard."""
+    uc = _usecase()
+    data_dir = _data_dir(req.data_dir, uc.data_dir)
+    if not _Eval.lock.acquire(blocking=False):
+        raise HTTPException(409, "make eval is already running; wait for it to finish")
+    _Eval.running = True
+    _Eval.data_dir = data_dir.relative_to(ROOT).as_posix()
+    _Eval.started_at = datetime.now(UTC).isoformat(timespec="seconds")
+    _Eval.error = None
+    _Eval.tail = []
+    threading.Thread(target=_run_eval, args=(data_dir,), daemon=True).start()
+    return {"running": True, "data_dir": _Eval.data_dir}
+
+
 @app.post("/api/runs/{job_id}/approvals/{approval_id}")
-def answer_approval(job_id: str, approval_id: str, answer: ApprovalAnswer) -> dict[str, Any]:
+def answer_approval(
+    job_id: str, approval_id: str, answer: ApprovalAnswer
+) -> dict[str, Any]:
     """A person's answer to the approval a normal run is waiting at: the run goes on (approved)
     or stops there (denied)."""
     job = _jobs.get(job_id)
@@ -565,4 +755,3 @@ def run_record(run_id: str) -> dict[str, Any]:
         if r.get("run_id") == run_id:
             return r
     raise HTTPException(404, "no run record with that id in runs/")
-

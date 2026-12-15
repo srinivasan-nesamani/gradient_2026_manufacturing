@@ -140,6 +140,45 @@ def test_a_dry_run_runs_every_ready_step_and_returns_its_outputs() -> None:
     assert len(view["outputs"]["notices"]["notices"]) == len(lines)
     assert view["run_id"] in {r["run_id"] for r in client.get("/api/runs").json()["records"]}
     assert client.get(f"/api/records/{view['run_id']}").json()["status"] == "ok"
+    # After a page reload the Studio asks for the newest run again, in full
+    latest = client.get("/api/runs/latest").json()["job"]
+    assert latest["job_id"] == job_id and latest["outputs"]
+    # results.json as make eval writes it: usecase.yaml's `results:`, unclipped (no summaries)
+    results = client.get(f"/api/runs/{job_id}/results").json()
+    assert results["statement"] == 4 and results["complete"] is True
+    switches = results["records"]["switches"]
+    assert isinstance(switches, list) and len(switches) == sum(row["scenarios"] for row in lines)
+    assert len(results["records"]["events"]) == len(view["outputs"]["where_used"]["events"])
+
+
+def test_results_of_an_unknown_run_is_404() -> None:
+    assert client.get("/api/runs/nope/results").status_code == 404
+
+
+def test_scorecard_reads_what_make_eval_wrote(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import demo.api.app as api_app
+
+    path = tmp_path / "scorecard.json"
+    monkeypatch.setattr(api_app, "SCORECARD_JSON", path)
+    # Before make eval: no scorecard, nothing running
+    body = client.get("/api/scorecard").json()
+    assert body["scorecard"] is None and body["eval"]["running"] is False
+    path.write_text('{"data_dir": "data/out", "substitutes": {"right": 9, "total": 10}}', encoding="utf-8")
+    assert client.get("/api/scorecard").json()["scorecard"]["substitutes"]["right"] == 9
+
+
+def test_only_one_make_eval_at_a_time() -> None:
+    import demo.api.app as api_app
+
+    assert api_app._Eval.lock.acquire(blocking=False)  # as if an eval were running
+    try:
+        assert client.post("/api/eval", json={}).status_code == 409
+    finally:
+        api_app._Eval.lock.release()
+
+
+def test_eval_refuses_a_data_dir_outside_the_repo() -> None:
+    assert client.post("/api/eval", json={"data_dir": "../../etc"}).status_code == 400
 
 
 def _wait(job_id: str, until: set[str], polls: int = 1800) -> dict:
