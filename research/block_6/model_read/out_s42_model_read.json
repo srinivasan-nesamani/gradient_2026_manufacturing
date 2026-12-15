@@ -1,0 +1,447 @@
+{
+ "data": "data/out_s42_model_read",
+ "src": "data/out/s42",
+ "parts": {
+  "PRT00069": {
+   "role": "near_miss",
+   "spec_text": "This spur gear: the pitch diameter is 150.77 mm, the face width is 21.14 mm and the bore is 33.99 mm, with a tolerance of \u00b10.01 mm. It is rated 19.83 Nm. Made of POM. Certifications: none.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "150.77",
+     "face width": "21.14",
+     "bore": "33.99"
+    },
+    "tol_mm": "0.01",
+    "rating": "19.83",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "19.83",
+    "material": "POM",
+    "certs": []
+   }
+  },
+  "PRT00104": {
+   "role": "correct",
+   "spec_text": "Datasheet extract for the snubber capacitor: diameter is 7.00 mm; height is 108.00 mm; held to 0.20 mm either side. Handles up to 1.281 kilovolts. Machined from polypropylene. Meets ISO 9001, REACH, CE, ATEX.",
+   "truth": {
+    "part_family": "snubber_capacitor",
+    "dims_mm": {
+     "diameter": "7.00",
+     "height": "108.00"
+    },
+    "tol_mm": "0.20",
+    "rating": "1.281",
+    "rating_unit": "kV",
+    "rating_kind": "voltage",
+    "rating_base": "1281.000",
+    "material": "polypropylene",
+    "certs": [
+     "ISO 9001",
+     "REACH",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT00155": {
+   "role": "other_pass",
+   "spec_text": "Certifications: ISO 9001, REACH. Rated 69.64 Nm, this spur gear is made of alloy steel. Size: pitch diameter is 243.99 mm, face width is 37.01 mm, bore is 19.66 mm, with a tolerance of plus or minus 0.02 mm.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "243.99",
+     "face width": "37.01",
+     "bore": "19.66"
+    },
+    "tol_mm": "0.02",
+    "rating": "69.64",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "69.64",
+    "material": "alloy steel",
+    "certs": [
+     "ISO 9001",
+     "REACH"
+    ]
+   }
+  },
+  "PRT00438": {
+   "role": "near_miss",
+   "spec_text": "This ball bearing: the bore is 23.50 mm, the outer diameter is 49.79 mm and the width is 32.00 mm, with a tolerance of \u00b10.05 mm. It is rated 14.89 kN. Made of chrome steel. Certifications: ISO 9001, IATF 16949.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "23.50",
+     "outer diameter": "49.79",
+     "width": "32.00"
+    },
+    "tol_mm": "0.05",
+    "rating": "14.89",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "14890.00",
+    "material": "chrome steel",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949"
+    ]
+   }
+  },
+  "PRT00627": {
+   "role": "correct",
+   "spec_text": "Datasheet extract for the quad ring: inner diameter is 64.98 mm; cross section is 8.82 mm; held to 0.50 mm either side. Handles up to 167.8 bar. Machined from EPDM. Meets ISO 9001, IATF 16949, RoHS, REACH, CE.",
+   "truth": {
+    "part_family": "quad_ring",
+    "dims_mm": {
+     "inner diameter": "64.98",
+     "cross section": "8.82"
+    },
+    "tol_mm": "0.50",
+    "rating": "167.8",
+    "rating_unit": "bar",
+    "rating_kind": "pressure",
+    "rating_base": "16780.0",
+    "material": "EPDM",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE"
+    ]
+   }
+  },
+  "PRT00794": {
+   "role": "near_miss",
+   "spec_text": "Certifications: none. Rated 30.6 Nm, this spur gear is made of POM. Size: pitch diameter is 150.78 mm, face width is 21.13 mm, bore is 33.96 mm, with a tolerance of plus or minus 0.01 mm.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "150.78",
+     "face width": "21.13",
+     "bore": "33.96"
+    },
+    "tol_mm": "0.01",
+    "rating": "30.6",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "30.6",
+    "material": "POM",
+    "certs": []
+   }
+  },
+  "PRT00827": {
+   "role": "correct",
+   "spec_text": "This relay: the length is 58.91 mm, the width is 53.08 mm and the height is 90.03 mm, with a tolerance of \u00b10.20 mm. It is rated 25.2 A. Made of polycarbonate. Certifications: ISO 9001, IATF 16949, RoHS, REACH, CE, ATEX.",
+   "truth": {
+    "part_family": "relay",
+    "dims_mm": {
+     "length": "58.91",
+     "width": "53.08",
+     "height": "90.03"
+    },
+    "tol_mm": "0.20",
+    "rating": "25.2",
+    "rating_unit": "A",
+    "rating_kind": "current",
+    "rating_base": "25.2",
+    "material": "polycarbonate",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT00904": {
+   "role": "other_pass",
+   "spec_text": "Datasheet extract for the snubber capacitor: diameter is 34.29 mm; height is 93.14 mm; held to 0.05 mm either side. Handles up to 226 volts. Machined from polyester. Meets CE.",
+   "truth": {
+    "part_family": "snubber_capacitor",
+    "dims_mm": {
+     "diameter": "34.29",
+     "height": "93.14"
+    },
+    "tol_mm": "0.05",
+    "rating": "226",
+    "rating_unit": "V",
+    "rating_kind": "voltage",
+    "rating_base": "226",
+    "material": "polyester",
+    "certs": [
+     "CE"
+    ]
+   }
+  },
+  "PRT00908": {
+   "role": "other_pass",
+   "spec_text": "Certifications: IATF 16949, RoHS, ATEX. Rated 18690 N, this ball bearing is made of chrome steel. Size: bore is 23.50 mm, outer diameter is 49.79 mm, width is 32.00 mm, with a tolerance of plus or minus 0.01 mm.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "23.50",
+     "outer diameter": "49.79",
+     "width": "32.00"
+    },
+    "tol_mm": "0.01",
+    "rating": "18690",
+    "rating_unit": "N",
+    "rating_kind": "load",
+    "rating_base": "18690",
+    "material": "chrome steel",
+    "certs": [
+     "IATF 16949",
+     "RoHS",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT00935": {
+   "role": "correct",
+   "spec_text": "This spur gear: the pitch diameter is 150.79 mm, the face width is 21.15 mm and the bore is 34.00 mm, with a tolerance of \u00b10.05 mm. It is rated 35.11 Nm. Made of POM. Certifications: RoHS.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "150.79",
+     "face width": "21.15",
+     "bore": "34.00"
+    },
+    "tol_mm": "0.05",
+    "rating": "35.11",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "35.11",
+    "material": "POM",
+    "certs": [
+     "RoHS"
+    ]
+   }
+  },
+  "PRT00941": {
+   "role": "other_pass",
+   "spec_text": "Datasheet extract for the spur gear: pitch diameter is 150.79 mm; face width is 21.13 mm; bore is 34.00 mm; held to 0.02 mm either side. Handles up to 35 newton metres. Machined from POM. Carries no certification marks.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "150.79",
+     "face width": "21.13",
+     "bore": "34.00"
+    },
+    "tol_mm": "0.02",
+    "rating": "35",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "35",
+    "material": "POM",
+    "certs": []
+   }
+  },
+  "PRT00997": {
+   "role": "other_pass",
+   "spec_text": "Certifications: IATF 16949, RoHS, REACH, CE, ATEX. Rated 29.9 A, this relay is made of polycarbonate. Size: length is 59.00 mm, width is 53.16 mm, height is 90.08 mm, with a tolerance of plus or minus 0.20 mm.",
+   "truth": {
+    "part_family": "relay",
+    "dims_mm": {
+     "length": "59.00",
+     "width": "53.16",
+     "height": "90.08"
+    },
+    "tol_mm": "0.20",
+    "rating": "29.9",
+    "rating_unit": "A",
+    "rating_kind": "current",
+    "rating_base": "29.9",
+    "material": "polycarbonate",
+    "certs": [
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01011": {
+   "role": "near_miss",
+   "spec_text": "This quad ring: the inner diameter is 64.96 mm and the cross section is 9.80 mm, with a tolerance of \u00b10.20 mm. It is rated 162.2 bar. Made of EPDM. Certifications: ISO 9001, IATF 16949, RoHS, REACH, CE.",
+   "truth": {
+    "part_family": "quad_ring",
+    "dims_mm": {
+     "inner diameter": "64.96",
+     "cross section": "9.80"
+    },
+    "tol_mm": "0.20",
+    "rating": "162.2",
+    "rating_unit": "bar",
+    "rating_kind": "pressure",
+    "rating_base": "16220.0",
+    "material": "EPDM",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE"
+    ]
+   }
+  },
+  "PRT01054": {
+   "role": "near_miss",
+   "spec_text": "Datasheet extract for the quad ring: inner diameter is 66.12 mm; cross section is 9.68 mm; held to 0.10 mm either side. Handles up to 181.4 bar. Machined from EPDM. Meets IATF 16949, RoHS, REACH, CE.",
+   "truth": {
+    "part_family": "quad_ring",
+    "dims_mm": {
+     "inner diameter": "66.12",
+     "cross section": "9.68"
+    },
+    "tol_mm": "0.10",
+    "rating": "181.4",
+    "rating_unit": "bar",
+    "rating_kind": "pressure",
+    "rating_base": "18140.0",
+    "material": "EPDM",
+    "certs": [
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE"
+    ]
+   }
+  },
+  "PRT01093": {
+   "role": "near_miss",
+   "spec_text": "Certifications: ISO 9001, CE. Rated 876 V, this snubber capacitor is made of polypropylene. Size: diameter is 6.99 mm, height is 107.98 mm, with a tolerance of plus or minus 0.10 mm.",
+   "truth": {
+    "part_family": "snubber_capacitor",
+    "dims_mm": {
+     "diameter": "6.99",
+     "height": "107.98"
+    },
+    "tol_mm": "0.10",
+    "rating": "876",
+    "rating_unit": "V",
+    "rating_kind": "voltage",
+    "rating_base": "876",
+    "material": "polypropylene",
+    "certs": [
+     "ISO 9001",
+     "CE"
+    ]
+   }
+  },
+  "PRT01152": {
+   "role": "correct",
+   "spec_text": "This ball bearing: the bore is 23.50 mm, the outer diameter is 49.79 mm and the width is 32.00 mm, with a tolerance of \u00b10.01 mm. It is rated 23.98 kN. Made of chrome steel. Certifications: ISO 9001, IATF 16949, ATEX.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "23.50",
+     "outer diameter": "49.79",
+     "width": "32.00"
+    },
+    "tol_mm": "0.01",
+    "rating": "23.98",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "23980.00",
+    "material": "chrome steel",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01177": {
+   "role": "other_pass",
+   "spec_text": "Datasheet extract for the dowel pin: diameter is 4.23 mm; length is 46.96 mm; held to 0.10 mm either side. Handles up to 8.7 kilonewtons. Machined from stainless steel 316. Meets ISO 9001, RoHS, REACH.",
+   "truth": {
+    "part_family": "dowel_pin",
+    "dims_mm": {
+     "diameter": "4.23",
+     "length": "46.96"
+    },
+    "tol_mm": "0.10",
+    "rating": "8.7",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "8700.0",
+    "material": "stainless steel 316",
+    "certs": [
+     "ISO 9001",
+     "RoHS",
+     "REACH"
+    ]
+   }
+  },
+  "PRT01291": {
+   "role": "near_miss",
+   "spec_text": "Certifications: ISO 9001, IATF 16949. Rated 13.04 kN, this ball bearing is made of chrome steel. Size: bore is 23.50 mm, outer diameter is 49.79 mm, width is 32.00 mm, with a tolerance of plus or minus 0.05 mm.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "23.50",
+     "outer diameter": "49.79",
+     "width": "32.00"
+    },
+    "tol_mm": "0.05",
+    "rating": "13.04",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "13040.00",
+    "material": "chrome steel",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949"
+    ]
+   }
+  },
+  "PRT01348": {
+   "role": "near_miss",
+   "spec_text": "This capacitor: the diameter is 7.00 mm and the height is 107.98 mm, with a tolerance of \u00b10.05 mm. It is rated 1210 V. Made of polypropylene. Certifications: ISO 9001, CE, ATEX.",
+   "truth": {
+    "part_family": "capacitor",
+    "dims_mm": {
+     "diameter": "7.00",
+     "height": "107.98"
+    },
+    "tol_mm": "0.05",
+    "rating": "1210",
+    "rating_unit": "V",
+    "rating_kind": "voltage",
+    "rating_base": "1210",
+    "material": "polypropylene",
+    "certs": [
+     "ISO 9001",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01434": {
+   "role": "correct",
+   "spec_text": "Datasheet extract for the dowel pin: diameter is 4.20 mm; length is 47.03 mm; held to 0.10 mm either side. Handles up to 10.27 kilonewtons. Machined from stainless steel 316. Meets REACH, CE.",
+   "truth": {
+    "part_family": "dowel_pin",
+    "dims_mm": {
+     "diameter": "4.20",
+     "length": "47.03"
+    },
+    "tol_mm": "0.10",
+    "rating": "10.27",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "10270.00",
+    "material": "stainless steel 316",
+    "certs": [
+     "REACH",
+     "CE"
+    ]
+   }
+  }
+ }
+}

@@ -20,6 +20,7 @@ import { kpisOf } from "@/lib/intake";
 import type { Spec } from "@/lib/spec";
 import { fmtMs, type StepRun, type TestRun } from "@/lib/useTestRuns";
 import { Icon } from "./Icon";
+import { StepOutput } from "./StepOutput";
 
 export type RunTab = "payload" | "triggers" | "errors" | "timeline" | "runs";
 
@@ -55,6 +56,8 @@ function StepIcon({ s }: { s: StepRun }) {
 export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open: boolean; onToggle: () => void; onShowStep: (id: string) => void }) {
   const total = run.steps.length;
   const done = run.steps.filter((s) => s.status === "done").length;
+  /** The steps whose output is unfolded */
+  const [outputOpen, setOutputOpen] = useState<Record<string, boolean>>({});
   return (
     <li className="runs__run">
       <button type="button" className="runs__head" aria-expanded={open} onClick={onToggle}>
@@ -97,7 +100,12 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
       </button>
       {open && (
         <ol className="runs__steps">
-          {run.steps.map((s, i) => (
+          {run.steps.flatMap((s, i) => {
+            const output = s.stepId ? run.backend?.outputs?.[s.stepId] : undefined;
+            const record = s.stepId ? run.backend?.records?.[s.stepId] : undefined;
+            const has = !!(output || record);
+            const shown = has && !!outputOpen[s.id];
+            return [
             <li key={s.id} className="runs__step" data-status={s.status}>
               <StepIcon s={s} />
               <button type="button" className="runs__title" onClick={() => onShowStep(s.id)} title="Go to this step">
@@ -106,12 +114,25 @@ export function RunRow({ run, open, onToggle, onShowStep }: { run: TestRun; open
               <Badge tone={kindTone[s.kind]} className="kind-chip">{kindLabel[s.kind]}</Badge>
               {s.reason && <span className="muted small runs__reason">{s.reason}</span>}
               <span className="runs__grow" />
+              {has && (
+                <Button variant="ghost" size="sm" icon={<Icon icon={shown ? ChevronDownIcon : ChevronRightIcon} />} onClick={() => setOutputOpen((o) => ({ ...o, [s.id]: !o[s.id] }))} aria-expanded={shown} title={`Show what ${s.title} produced in this run`}>
+                  Output
+                </Button>
+              )}
               <span className="muted small mono">{`${i + 1}/${total}`}</span>
               <span className="small mono runs__ms">
                 {s.status === "running" ? <span className="muted">Running…</span> : s.status === "waiting" ? <span className="runs__wait">Waiting</span> : s.status === "done" ? fmtMs(s.ms ?? 0) : s.status === "skipped" ? <span className="muted">Skipped</span> : s.status === "failed" ? <span className="runs__err">Failed</span> : <span className="muted">Queued</span>}
               </span>
-            </li>
-          ))}
+            </li>,
+            ...(shown
+              ? [
+                  <li key={`${s.id}-out`} className="runs__out">
+                    <StepOutput output={output} step={record} />
+                  </li>,
+                ]
+              : []),
+            ];
+          })}
         </ol>
       )}
     </li>

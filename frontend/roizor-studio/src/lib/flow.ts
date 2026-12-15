@@ -148,6 +148,40 @@ export const initialGraph: Graph = {
   edges: connections,
 };
 
+/* ---------- Saved flows: steps added to the template since ---------- */
+
+/** Blocks added to statement 4's flow after people had saved their canvas, each with the block it follows. Saved
+ *  flows keep their own ids and positions, so each is placed by type: after `after`, before what `after` fed. */
+const ADDED_BLOCKS: { type: string; after: string }[] = [{ type: "recommend_leftover_stock_reuse", after: "draft_purchase_order" }];
+const ROW_H = 220;
+
+/** A saved flow with the blocks added since it was saved (once each: `done` lists the ones already offered, so a
+ *  block someone deleted stays deleted). Returns the flow and the block types it now has offered. */
+export function upgradeGraph(graph: Graph | null, done: string[]): { graph: Graph | null; done: string[] } {
+  if (!graph) return { graph, done };
+  let g = graph;
+  const next = [...done];
+  for (const { type, after } of ADDED_BLOCKS) {
+    if (next.includes(type)) continue;
+    next.push(type);
+    const prev = g.nodes.find((n) => n.type === after);
+    if (!prev || g.nodes.some((n) => n.type === type) || !blockTypes[type]) continue;
+    const outs = g.edges.filter((e) => e.from === prev.id && e.port === "out");
+    const y = prev.y + ROW_H;
+    const added = { ...createNode(type, prev.x, y), description: initialGraph.nodes.find((n) => n.type === type)?.description ?? blockTypes[type].description };
+    g = {
+      // Make room: cards below it in the same column move down one row
+      nodes: [...g.nodes.map((n) => (n.x === prev.x && n.y >= y ? { ...n, y: n.y + ROW_H } : n)), added],
+      edges: [
+        ...g.edges.filter((e) => !outs.includes(e)),
+        { id: newId("e"), from: prev.id, to: added.id, port: "out" },
+        ...outs.map((e) => ({ ...e, from: added.id })),
+      ],
+    };
+  }
+  return { graph: g, done: next };
+}
+
 /* ---------- How each kind of step is labelled ---------- */
 
 export const kindLabel: Record<StepKind, string> = {

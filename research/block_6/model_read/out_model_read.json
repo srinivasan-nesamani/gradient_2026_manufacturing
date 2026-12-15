@@ -1,0 +1,433 @@
+{
+ "data": "data/out_model_read",
+ "src": "data/out",
+ "parts": {
+  "PRT00020": {
+   "role": "correct",
+   "spec_text": "This hex bolt: the diameter is 19.79 mm and the length is 139.38 mm, with a tolerance of \u00b10.10 mm. It is rated 19.94 kN. Made of stainless steel 304. Certifications: IATF 16949, REACH.",
+   "truth": {
+    "part_family": "hex_bolt",
+    "dims_mm": {
+     "diameter": "19.79",
+     "length": "139.38"
+    },
+    "tol_mm": "0.10",
+    "rating": "19.94",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "19940.00",
+    "material": "stainless steel 304",
+    "certs": [
+     "IATF 16949",
+     "REACH"
+    ]
+   }
+  },
+  "PRT00030": {
+   "role": "near_miss",
+   "spec_text": "Datasheet extract for the hex bolt: diameter is 19.78 mm; length is 139.43 mm; held to 0.20 mm either side. Handles up to 9.89 kilonewtons. Machined from stainless steel 304. Meets IATF 16949, RoHS, REACH, CE.",
+   "truth": {
+    "part_family": "hex_bolt",
+    "dims_mm": {
+     "diameter": "19.78",
+     "length": "139.43"
+    },
+    "tol_mm": "0.20",
+    "rating": "9.89",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "9890.00",
+    "material": "stainless steel 304",
+    "certs": [
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE"
+    ]
+   }
+  },
+  "PRT00152": {
+   "role": "near_miss",
+   "spec_text": "Certifications: ISO 9001, CE, ATEX. Rated 22 A, this relay is made of polycarbonate. Size: length is 30.97 mm, width is 68.80 mm, height is 22.93 mm, with a tolerance of plus or minus 0.50 mm.",
+   "truth": {
+    "part_family": "relay",
+    "dims_mm": {
+     "length": "30.97",
+     "width": "68.80",
+     "height": "22.93"
+    },
+    "tol_mm": "0.50",
+    "rating": "22",
+    "rating_unit": "A",
+    "rating_kind": "current",
+    "rating_base": "22",
+    "material": "polycarbonate",
+    "certs": [
+     "ISO 9001",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT00197": {
+   "role": "other_pass",
+   "spec_text": "This relay: the length is 31.08 mm, the width is 68.87 mm and the height is 22.98 mm, with a tolerance of \u00b10.50 mm. It is rated 35200 mA. Made of polycarbonate. Certifications: ISO 9001, CE.",
+   "truth": {
+    "part_family": "relay",
+    "dims_mm": {
+     "length": "31.08",
+     "width": "68.87",
+     "height": "22.98"
+    },
+    "tol_mm": "0.50",
+    "rating": "35200",
+    "rating_unit": "mA",
+    "rating_kind": "current",
+    "rating_base": "35.200",
+    "material": "polycarbonate",
+    "certs": [
+     "ISO 9001",
+     "CE"
+    ]
+   }
+  },
+  "PRT00272": {
+   "role": "near_miss",
+   "spec_text": "Datasheet extract for the hex bolt: diameter is 19.80 mm; length is 138.64 mm; held to 0.20 mm either side. Handles up to 17.39 kilonewtons. Machined from stainless steel 304. Meets IATF 16949, REACH.",
+   "truth": {
+    "part_family": "hex_bolt",
+    "dims_mm": {
+     "diameter": "19.80",
+     "length": "138.64"
+    },
+    "tol_mm": "0.20",
+    "rating": "17.39",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "17390.00",
+    "material": "stainless steel 304",
+    "certs": [
+     "IATF 16949",
+     "REACH"
+    ]
+   }
+  },
+  "PRT00375": {
+   "role": "other_pass",
+   "spec_text": "Certifications: ISO 9001, IATF 16949, RoHS, CE, ATEX. Rated 4.89 MPa, this quad ring is made of FKM. Size: inner diameter is 12.11 mm, cross section is 6.99 mm, with a tolerance of plus or minus 0.50 mm.",
+   "truth": {
+    "part_family": "quad_ring",
+    "dims_mm": {
+     "inner diameter": "12.11",
+     "cross section": "6.99"
+    },
+    "tol_mm": "0.50",
+    "rating": "4.89",
+    "rating_unit": "MPa",
+    "rating_kind": "pressure",
+    "rating_base": "4890.00",
+    "material": "FKM",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949",
+     "RoHS",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT00474": {
+   "role": "correct",
+   "spec_text": "This ball bearing: the bore is 20.98 mm, the outer diameter is 34.62 mm and the width is 16.17 mm, with a tolerance of \u00b10.01 mm. It is rated 4.63 kN. Made of chrome steel. Certifications: none.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "20.98",
+     "outer diameter": "34.62",
+     "width": "16.17"
+    },
+    "tol_mm": "0.01",
+    "rating": "4.63",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "4630.00",
+    "material": "chrome steel",
+    "certs": []
+   }
+  },
+  "PRT00590": {
+   "role": "near_miss",
+   "spec_text": "Datasheet extract for the spur gear: pitch diameter is 145.72 mm; face width is 57.68 mm; bore is 20.18 mm; held to 0.02 mm either side. Handles up to 9.8 newton metres. Machined from POM. Carries no certification marks.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "145.72",
+     "face width": "57.68",
+     "bore": "20.18"
+    },
+    "tol_mm": "0.02",
+    "rating": "9.8",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "9.8",
+    "material": "POM",
+    "certs": []
+   }
+  },
+  "PRT00844": {
+   "role": "correct",
+   "spec_text": "Certifications: ISO 9001, REACH. Rated 1185 V, this snubber capacitor is made of ceramic. Size: diameter is 17.66 mm, height is 91.19 mm, with a tolerance of plus or minus 0.05 mm.",
+   "truth": {
+    "part_family": "snubber_capacitor",
+    "dims_mm": {
+     "diameter": "17.66",
+     "height": "91.19"
+    },
+    "tol_mm": "0.05",
+    "rating": "1185",
+    "rating_unit": "V",
+    "rating_kind": "voltage",
+    "rating_base": "1185",
+    "material": "ceramic",
+    "certs": [
+     "ISO 9001",
+     "REACH"
+    ]
+   }
+  },
+  "PRT00882": {
+   "role": "other_pass",
+   "spec_text": "This dc motor: the frame diameter is 179.98 mm, the length is 200.03 mm and the shaft diameter is 30.59 mm, with a tolerance of \u00b10.20 mm. It is rated 3272 W. Made of rolled steel. Certifications: none.",
+   "truth": {
+    "part_family": "dc_motor",
+    "dims_mm": {
+     "frame diameter": "179.98",
+     "length": "200.03",
+     "shaft diameter": "30.59"
+    },
+    "tol_mm": "0.20",
+    "rating": "3272",
+    "rating_unit": "W",
+    "rating_kind": "power",
+    "rating_base": "3272",
+    "material": "rolled steel",
+    "certs": []
+   }
+  },
+  "PRT00948": {
+   "role": "correct",
+   "spec_text": "Datasheet extract for the relay: length is 31.10 mm; width is 68.82 mm; height is 23.06 mm; held to 0.20 mm either side. Handles up to 32.1 amps. Machined from polycarbonate. Meets ISO 9001, CE, ATEX.",
+   "truth": {
+    "part_family": "relay",
+    "dims_mm": {
+     "length": "31.10",
+     "width": "68.82",
+     "height": "23.06"
+    },
+    "tol_mm": "0.20",
+    "rating": "32.1",
+    "rating_unit": "A",
+    "rating_kind": "current",
+    "rating_base": "32.1",
+    "material": "polycarbonate",
+    "certs": [
+     "ISO 9001",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT00999": {
+   "role": "near_miss",
+   "spec_text": "Certifications: REACH. Rated 4.76 kN, this roller bearing is made of chrome steel. Size: bore is 21.01 mm, outer diameter is 34.62 mm, width is 16.20 mm, with a tolerance of plus or minus 0.01 mm.",
+   "truth": {
+    "part_family": "roller_bearing",
+    "dims_mm": {
+     "bore": "21.01",
+     "outer diameter": "34.62",
+     "width": "16.20"
+    },
+    "tol_mm": "0.01",
+    "rating": "4.76",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "4760.00",
+    "material": "chrome steel",
+    "certs": [
+     "REACH"
+    ]
+   }
+  },
+  "PRT01140": {
+   "role": "correct",
+   "spec_text": "This quad ring: the inner diameter is 12.06 mm and the cross section is 6.92 mm, with a tolerance of \u00b10.20 mm. It is rated 54.1 bar. Made of FKM. Certifications: ISO 9001, IATF 16949, RoHS, REACH, CE, ATEX.",
+   "truth": {
+    "part_family": "quad_ring",
+    "dims_mm": {
+     "inner diameter": "12.06",
+     "cross section": "6.92"
+    },
+    "tol_mm": "0.20",
+    "rating": "54.1",
+    "rating_unit": "bar",
+    "rating_kind": "pressure",
+    "rating_base": "5410.0",
+    "material": "FKM",
+    "certs": [
+     "ISO 9001",
+     "IATF 16949",
+     "RoHS",
+     "REACH",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01144": {
+   "role": "near_miss",
+   "spec_text": "Datasheet extract for the spur gear: pitch diameter is 145.36 mm; face width is 58.15 mm; bore is 20.14 mm; held to 0.05 mm either side. Handles up to 8.76 newton metres. Machined from POM. Meets CE.",
+   "truth": {
+    "part_family": "spur_gear",
+    "dims_mm": {
+     "pitch diameter": "145.36",
+     "face width": "58.15",
+     "bore": "20.14"
+    },
+    "tol_mm": "0.05",
+    "rating": "8.76",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "8.76",
+    "material": "POM",
+    "certs": [
+     "CE"
+    ]
+   }
+  },
+  "PRT01199": {
+   "role": "other_pass",
+   "spec_text": "Certifications: CE, ATEX. Rated 159.5 bar, this o-ring is made of NBR. Size: inner diameter is 266.78 mm, cross section is 2.08 mm, with a tolerance of plus or minus 0.50 mm.",
+   "truth": {
+    "part_family": "o_ring",
+    "dims_mm": {
+     "inner diameter": "266.78",
+     "cross section": "2.08"
+    },
+    "tol_mm": "0.50",
+    "rating": "159.5",
+    "rating_unit": "bar",
+    "rating_kind": "pressure",
+    "rating_base": "15950.0",
+    "material": "NBR",
+    "certs": [
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01246": {
+   "role": "near_miss",
+   "spec_text": "This ball bearing: the bore is 21.01 mm, the outer diameter is 34.64 mm and the width is 15.93 mm, with a tolerance of \u00b10.02 mm. It is rated 5.3 kN. Made of chrome steel. Certifications: ATEX.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "21.01",
+     "outer diameter": "34.64",
+     "width": "15.93"
+    },
+    "tol_mm": "0.02",
+    "rating": "5.3",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "5300.0",
+    "material": "chrome steel",
+    "certs": [
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01314": {
+   "role": "near_miss",
+   "spec_text": "Datasheet extract for the relay: length is 30.97 mm; width is 68.89 mm; height is 23.07 mm; held to 0.20 mm either side. Handles up to 31 amps. Machined from PA66. Meets ISO 9001, CE, ATEX.",
+   "truth": {
+    "part_family": "relay",
+    "dims_mm": {
+     "length": "30.97",
+     "width": "68.89",
+     "height": "23.07"
+    },
+    "tol_mm": "0.20",
+    "rating": "31",
+    "rating_unit": "A",
+    "rating_kind": "current",
+    "rating_base": "31",
+    "material": "PA66",
+    "certs": [
+     "ISO 9001",
+     "CE",
+     "ATEX"
+    ]
+   }
+  },
+  "PRT01333": {
+   "role": "other_pass",
+   "spec_text": "Certifications: CE. Rated 145.4 Nm, this helical gear is made of brass. Size: pitch diameter is 237.00 mm, face width is 8.33 mm, bore is 14.58 mm, with a tolerance of plus or minus 0.02 mm.",
+   "truth": {
+    "part_family": "helical_gear",
+    "dims_mm": {
+     "pitch diameter": "237.00",
+     "face width": "8.33",
+     "bore": "14.58"
+    },
+    "tol_mm": "0.02",
+    "rating": "145.4",
+    "rating_unit": "Nm",
+    "rating_kind": "torque",
+    "rating_base": "145.4",
+    "material": "brass",
+    "certs": [
+     "CE"
+    ]
+   }
+  },
+  "PRT01458": {
+   "role": "other_pass",
+   "spec_text": "This ball bearing: the bore is 20.99 mm, the outer diameter is 34.63 mm and the width is 16.17 mm, with a tolerance of \u00b10.02 mm. It is rated 5.06 kN. Made of chrome steel. Certifications: none.",
+   "truth": {
+    "part_family": "ball_bearing",
+    "dims_mm": {
+     "bore": "20.99",
+     "outer diameter": "34.63",
+     "width": "16.17"
+    },
+    "tol_mm": "0.02",
+    "rating": "5.06",
+    "rating_unit": "kN",
+    "rating_kind": "load",
+    "rating_base": "5060.00",
+    "material": "chrome steel",
+    "certs": []
+   }
+  },
+  "PRT01470": {
+   "role": "correct",
+   "spec_text": "Datasheet extract for the o-ring: inner diameter is 266.74 mm; cross section is 2.40 mm; held to 0.50 mm either side. Handles up to 143 bar. Machined from NBR. Meets ISO 9001.",
+   "truth": {
+    "part_family": "o_ring",
+    "dims_mm": {
+     "inner diameter": "266.74",
+     "cross section": "2.40"
+    },
+    "tol_mm": "0.50",
+    "rating": "143",
+    "rating_unit": "bar",
+    "rating_kind": "pressure",
+    "rating_base": "14300",
+    "material": "NBR",
+    "certs": [
+     "ISO 9001"
+    ]
+   }
+  }
+ }
+}

@@ -22,8 +22,19 @@ import { TextField } from "@/components/ui/text-field";
 import { useScope } from "@/lib/intake";
 import { defOf, isStep, kindLabel, needsOf, outputOf, runOrder, stageIndexOf, unsetOf, type ConfigValue, type FieldDef, type FlowEdge, type FlowNode } from "@/lib/flow";
 import type { Flow } from "@/lib/useFlow";
+import { useBackend, type ApiJob } from "@/lib/api";
 import { Icon } from "./Icon";
 import { KindTile } from "./StepNode";
+import { StepOutput } from "./StepOutput";
+
+/** A canvas step's usecase.yaml step id in a run: its block's step, usecase.yaml's approval step, or for the outbox
+ *  card the runner's last draft step (the same mapping a test run uses, src/lib/useTestRuns.ts) */
+function stepIdOf(node: FlowNode, job: ApiJob | undefined, blocks: Record<string, { step_id: string }>): string | undefined {
+  if (!job) return undefined;
+  if (defOf(node).kind === "approval") return job.steps.find((s) => !s.block)?.step_id;
+  if (node.type === "outbox") return [...job.steps].reverse().find((s) => s.block?.startsWith("draft_"))?.step_id;
+  return blocks[node.type]?.step_id;
+}
 
 /** A side panel's header: the thing's icon on a tile, its name and a quiet line, then actions */
 export function PanelHead({ icon, tile, title, subtitle, actions }: { icon: IconData; tile?: ReactNode; title: string; subtitle?: ReactNode; actions?: ReactNode }) {
@@ -138,7 +149,15 @@ function ConnectionRow({ edge, other, direction, onGo, onRemove }: { edge: FlowE
 
 export function PropertiesPanel({ flow, node, onClose }: { flow: Flow; node: FlowNode; onClose: () => void }) {
   const { graph } = flow;
-  const [output, setOutput] = useState<"schema" | "example">("schema");
+  const [output, setOutput] = useState<"run" | "schema" | "example">("run");
+  // The latest real run's output of this step (Studio API), when there is one
+  const backend = useBackend();
+  const job = backend.lastJob;
+  const stepId = stepIdOf(node, job, backend.blocks);
+  const lastOutput = stepId ? job?.outputs?.[stepId] : undefined;
+  const lastRecord = stepId ? job?.record?.steps?.find((s) => s.step_id === stepId) : undefined;
+  const hasRun = !!(lastOutput || lastRecord);
+  const shownOutput = output === "run" && !hasRun ? "schema" : output;
   const def = defOf(node);
   const needs = needsOf(node, graph);
   const unset = unsetOf(node);
@@ -236,11 +255,12 @@ export function PropertiesPanel({ flow, node, onClose }: { flow: Flow; node: Flo
 
         {/* What it hands on: for whoever builds the next step, so it starts folded */}
         <section className="psec" aria-label="Output">
-          <details className="psec__fold">
+          {/* Opens by itself once a real run has this step's output */}
+          <details className="psec__fold" open={hasRun || undefined} key={hasRun ? "ran" : "not-run"}>
             <summary className="psec__summary">
               <Icon icon={ChevronRightIcon} size={14} className="psec__chev" />
               <h3 className="eyebrow">Output</h3>
-              <span className="small muted psec__summary-note">What it hands to the next step</span>
+              <span className="small muted psec__summary-note">{hasRun ? `From the last run${job?.run_id ? ` · ${job.run_id}` : ""}` : "What it hands to the next step"}</span>
             </summary>
             <div className="psec__body">
               <SegmentedControl
@@ -248,14 +268,19 @@ export function PropertiesPanel({ flow, node, onClose }: { flow: Flow; node: Flo
                 kind="tabs"
                 variant="underline"
                 size="sm"
-                value={output}
+                value={shownOutput}
                 onChange={setOutput}
                 options={[
+                  ...(hasRun ? [{ value: "run" as const, label: "Last run" }] : []),
                   { value: "schema", label: "Schema" },
                   { value: "example", label: "Example data" },
                 ]}
               />
-              <CodeBlock code={output === "schema" ? out.schema : out.example} language="json" wrap maxHeight={320} />
+              {shownOutput === "run" ? (
+                <StepOutput key={stepId} output={lastOutput} step={lastRecord} />
+              ) : (
+                <CodeBlock code={shownOutput === "schema" ? out.schema : out.example} language="json" wrap maxHeight={320} />
+              )}
             </div>
           </details>
         </section>
