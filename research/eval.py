@@ -55,7 +55,83 @@ from usecase.run import ROOT, RunResult, run_usecase
 USECASE = ROOT / "usecase" / "usecase.yaml"
 RESULTS = ROOT / "research" / "results.json"
 SCORECARD = ROOT / "research" / "scorecard.md"
+# Techniques section (handbook §7): where each technique lives and its measured
+# with/without result, read at eval time from the "**In short:**" line that each
+# research script writes into its results.md. Rerun a research script, then
+# `make eval`, and the scorecard shows the new numbers.
+# (id, technique, where it lives, results.md under research/ or "")
+TECHNIQUES: list[tuple[str, str, str, str]] = [
+    ("R1", "structured output, validated + repaired", "block 6 read_spec_text", ""),
+    (
+        "R2",
+        "labelled test set + methods compared",
+        "answer key; research table above; block 9 and 10 research",
+        "block_10/replan/results.md",
+    ),
+    (
+        "R3",
+        "agent loop with tools and stop conditions",
+        "block 8 choose_substitute (hard test set)",
+        "block_8/agent/results.md",
+    ),
+    (
+        "R3",
+        "without the agent, after Fix 9 (a cheaper unread part goes to a person)",
+        "block 8 choose_substitute, variant A rerun (free)",
+        "block_8/agent/results_A_after_fix9.md",
+    ),
+    (
+        "R3",
+        "with the agent, after Fix 4 (readings as quotes, checked by code), 8 turns",
+        "block 8 choose_substitute, variant C, 2 runs (paid)",
+        "block_8/agent/results_C_after_fix4.md",
+    ),
+    (
+        "R3",
+        "with the agent, after Fix 4, max_steps 10 (usecase.yaml)",
+        "block 8 choose_substitute, variant C, 2 runs (paid)",
+        "block_8/agent/results_C_after_fix4_steps10.md",
+    ),
+    (
+        "R4",
+        "knowledge graph via a tool + raw/clean/kpi layers",
+        "blocks 1-4; block 8 tool trace_where_used",
+        "",
+    ),
+    (
+        "R5",
+        "approval step + limits",
+        "step ok_to_switch; block 11 check_switch_limits",
+        "block_11/attacks/results.md",
+    ),
+    ("R6", "scorecard written by make eval", "this file", ""),
+    (
+        "O1",
+        "prompt-injection tests and guardrails",
+        "block 5 screen_untrusted_text (setting enabled)",
+        "block_5/attacks/results.md",
+    ),
+    (
+        "O2",
+        "permissions and hooks around tool calls",
+        "block 11 + runner approval gate",
+        "block_11/attacks/results.md",
+    ),
+    (
+        "O3",
+        "durable workflow that survives a restart",
+        "eval replay checkpoints",
+        "eval_checkpoints/results.md",
+    ),
+    (
+        "O4",
+        "tracing with cost and latency per step",
+        "run record per step; agent trace in block 8",
+        "block_8/agent/results.md",
+    ),
+]
 CHECKPOINTS = ROOT / "research" / ".checkpoints"
+RESEARCH = ROOT / "research"
 
 # Id fields per record type: the ones your statement page names under "Answer key"
 # (for example {"deductions": ["deduction_id"]}). Records are paired on these, the
@@ -182,6 +258,7 @@ def main() -> None:
                 run,
                 checkpoints,
             )
+    lines += techniques_rows(run)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {args.out}")
     if run.record.status == "failed":
@@ -244,6 +321,43 @@ def switches_rows(
     rows.append(_method("re-plan daily (results.json switches)", ours, fixed))
     rows += [f"- limit break: {b}" for b in broken[:10]]
     return rows
+
+
+def techniques_rows(run: RunResult) -> list[str]:
+    """Techniques table: each row's result is the "In short" line of its research
+    results.md, read now; O4 also shows this run's own trace (slowest steps)."""
+    rows = [
+        "",
+        "## Techniques: where each lives and its with/without result",
+        "",
+        "Result = the `In short` line of the research results file, read by this "
+        "eval (rerun the research script to update it). R = required (present, "
+        "pass/fail); O = optional (scored when proven with and without).",
+        "",
+        "| Id | Technique | Where | Result (with vs without) | Source |",
+        "|---|---|---|---|---|",
+    ]
+    for tid, name, where, rel in TECHNIQUES:
+        result = _in_short(RESEARCH / rel) if rel else "present (see Where)"
+        source = f"`research/{rel}`" if rel else "-"
+        rows.append(f"| {tid} | {name} | {where} | {result} | {source} |")
+    steps = sorted(run.record.steps, key=lambda s: s.seconds, reverse=True)[:3]
+    trace = ", ".join(
+        f"{s.step_id} {s.seconds:.2f}s ${s.record.cost_usd if s.record else 0:.4f}"
+        for s in steps
+    )
+    rows.append(f"\nO4, this run's trace (slowest steps): {trace}.")
+    return rows
+
+
+def _in_short(path: Path) -> str:
+    """The "**In short:**" line of a research results.md, or why it is missing."""
+    if not path.exists():
+        return "not measured yet (results file missing)"
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("**In short:**"):
+            return line.removeprefix("**In short:**").strip().replace("|", "/")
+    return "no 'In short' line in the results file"
 
 
 def _money(x: object) -> str:
