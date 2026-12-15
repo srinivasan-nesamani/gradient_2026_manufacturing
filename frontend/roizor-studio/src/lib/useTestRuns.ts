@@ -7,7 +7,7 @@
  * still needs input, or is the failure path is skipped. Every run is kept, newest first, for the run panel.
  */
 import { useEffect, useRef, useState } from "react";
-import { api, backendNow, overridesFor, refreshActiveJob, setLastJob, type ApiApproval, type ApiApprovalAnswered, type ApiJob } from "@/lib/api";
+import { api, backendNow, overridesFor, refreshActiveJob, setLastJob, type ApiApproval, type ApiApprovalAnswered, type ApiJob, type ApiStepRecord } from "@/lib/api";
 import { defOf, needsOf, runOrder, type FlowNode, type Graph, type StepKind } from "@/lib/flow";
 
 export type StepRunStatus = "queued" | "running" | "waiting" | "done" | "skipped" | "failed";
@@ -23,6 +23,8 @@ export type StepRun = {
   ms?: number;
   /** Why it was skipped */
   reason?: string;
+  /** usecase.yaml's step id, when the Studio API ran it: its output and record are keyed by it */
+  stepId?: string;
 };
 
 export type TestRun = {
@@ -43,6 +45,9 @@ export type TestRun = {
     error: string | null;
     /** From the run record once it ends: the model it used ("offline" without one), its calls and cost */
     model?: { label: string; calls: number; costUsd: number };
+    /** Once the run ends: each step's output (long lists summarised by the API) and its run record, by step id */
+    outputs?: Record<string, Record<string, unknown>>;
+    records?: Record<string, ApiStepRecord>;
   };
   steps: StepRun[];
   /** Total time, once done */
@@ -93,7 +98,7 @@ export function useTestRuns(graph: Graph) {
       const ready = backendNow().blocks;
       let clock = 0;
       const steps: StepRun[] = order.map((s) => {
-        const base = { id: s.id, title: s.title, kind: defOf(s).kind };
+        const base: Pick<StepRun, "id" | "title" | "kind" | "stepId"> = { id: s.id, title: s.title, kind: defOf(s).kind };
         if (defOf(s).kind === "trigger") return { ...base, status: "done", at: 0, ms: 0 };
         if (defOf(s).kind === "exception") return { ...base, status: "skipped", reason: "Only runs on failure" };
         // The approval step is usecase.yaml's own (no block); the outbox is the runner's: both follow their step
@@ -108,6 +113,8 @@ export function useTestRuns(graph: Graph) {
                 : undefined;
         if (!js && !ready[s.type] && kind !== "approval" && s.type !== "outbox") return { ...base, status: "skipped", reason: "Not in usecase.yaml yet" };
         if (!js) return { ...base, status: "skipped", reason: "Not in usecase.yaml" };
+        // The outbox card shows the runner's last draft step; its output is that step's
+        base.stepId = js.step_id;
         const at = clock;
         const ms = js.seconds != null ? Math.round(js.seconds * 1000) : undefined;
         if (ms != null) clock += ms;
@@ -158,6 +165,8 @@ export function useTestRuns(graph: Graph) {
           dataDir: job.data_dir,
           error: job.error,
           model: job.record?.model ? { label: job.record.model, calls: job.record.total_model_calls ?? 0, costUsd: job.record.total_cost_usd ?? 0 } : undefined,
+          outputs: job.outputs,
+          records: job.record?.steps ? Object.fromEntries(job.record.steps.map((s) => [s.step_id, s])) : undefined,
         },
         ...(over ? { status: job.status === "ok" ? (skips ? "skipped" : "passed") : job.status === "stopped" ? "stopped" : "failed", ms: job.ms ?? clock } : {}),
       }));

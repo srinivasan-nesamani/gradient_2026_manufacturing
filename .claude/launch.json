@@ -7,6 +7,12 @@
       "port": 5173
     },
     {
+      "name": "studio-api",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "demo.api"],
+      "port": 8000
+    },
+    {
       "name": "roizor-studio-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend/roizor-studio", "run", "dev"],

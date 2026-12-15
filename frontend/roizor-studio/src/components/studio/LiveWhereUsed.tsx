@@ -20,6 +20,7 @@ import { listStats, runUsecase, useBackend, type ChosenEvent, type EventMatch, t
 import { AlertIcon, NetworkIcon, PlayIcon, RulerIcon } from "@/lib/icons";
 import { Insight, SectionLabel, TileIcon } from "./Dashboard";
 import { Icon } from "./Icon";
+import { LiveLeftoverReuse, reuseRows } from "./LiveLeftoverReuse";
 import { LiveSwitchPlans } from "./LiveSwitchPlans";
 
 const num = (v: unknown) => (typeof v === "number" ? new Intl.NumberFormat("en").format(v) : "–");
@@ -57,6 +58,11 @@ export function LiveWhereUsed() {
   const prepare = of("prepare_drafts") as { waiting_for_person?: string[]; no_substitute?: string[] } | undefined;
   const notices = (of("draft_change_notice") as { notices?: string[] } | undefined)?.notices;
   const orders = (of("draft_purchase_order") as { orders?: string[] } | undefined)?.orders;
+  const reuseOut = of("recommend_leftover_stock_reuse");
+  const reuse = reuseRows(reuseOut);
+  // Confirmed transfer routes are a step input in usecase.yaml (not a setting); without any the block can't recommend
+  const reuseStep = b.usecase?.steps.find((s) => s.block === "recommend_leftover_stock_reuse");
+  const routes = Array.isArray(reuseStep?.inputs?.transfer_routes) ? reuseStep.inputs.transfer_routes.length : 0;
   const lines = job?.digest?.lines ?? [];
   // The decision per event: after the limit check when it ran (a substitute that didn't pass goes to a person)
   const decided = check?.events ?? choose?.events ?? [];
@@ -156,6 +162,13 @@ export function LiveWhereUsed() {
                       value={`${num(notices?.length ?? 0)} + ${num(orders?.length ?? 0)}`}
                       label="change notices + purchase orders planned"
                       detail={`prepare_drafts · ${prepare?.waiting_for_person?.length ? `${prepare.waiting_for_person.join(", ")} waiting for a person` : "none waiting"} · dry run, nothing written`}
+                    />
+                  )}
+                  {has("recommend_leftover_stock_reuse") && reuseOut && (
+                    <Stat
+                      value={num(reuse.count)}
+                      label="leftover stock transfers recommended"
+                      detail={`recommend_leftover_stock_reuse · ${num(reuse.rows.reduce((t, r) => t + r.recommended_units, 0))} units · ${routes ? `${num(routes)} routes` : "no transfer routes set"}`}
                     />
                   )}
                 </ul>
@@ -300,6 +313,8 @@ export function LiveWhereUsed() {
           )}
 
           {job && lines.length > 0 && <LiveSwitchPlans job={job} decisionOf={decisionOf} waiting={prepare?.waiting_for_person ?? []} />}
+
+          {job && has("recommend_leftover_stock_reuse") && reuseOut && <LiveLeftoverReuse out={reuseOut} routes={routes} />}
         </>
       )}
     </section>

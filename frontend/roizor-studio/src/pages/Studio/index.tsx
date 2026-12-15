@@ -27,7 +27,7 @@ import { ManageView } from "@/components/studio/ManageView";
 import { blockersOf, stageOf } from "@/lib/lifecycle";
 import type { AssistantAction } from "@/lib/assistant";
 import type { RunState } from "@/components/studio/StepNode";
-import { needInputText, needsOf, runOrder } from "@/lib/flow";
+import { needInputText, needsOf, runOrder, upgradeGraph } from "@/lib/flow";
 import { useFlow } from "@/lib/useFlow";
 import { ScopeContext, kpisOf, scopeOf, templateGraph } from "@/lib/intake";
 import { setSpec, useUseCase, type Spec } from "@/lib/spec";
@@ -99,9 +99,11 @@ function Studio({ spec }: { spec: Spec }) {
   }), [narrow, railW]);
   /** The properties panel's last width, so it opens again at the width it was dragged to */
   const propertiesSize = useRef(sizes.properties);
-  const flow = useFlow(spec.graph);
+  // A canvas saved before a block joined the template gets it once, in place (src/lib/flow.ts upgradeGraph)
+  const [start] = useState(() => upgradeGraph(spec.graph, spec.upgrades ?? []));
+  const flow = useFlow(start.graph);
   // The spec follows every change: the flow, the name, the goal and the owner, kept as a draft in this browser
-  useEffect(() => setSpec((s) => ({ ...s, graph: flow.graph })), [flow.graph]);
+  useEffect(() => setSpec((s) => ({ ...s, graph: flow.graph, upgrades: start.done })), [flow.graph, start.done]);
   useEffect(() => setSpec((s) => ({ ...s, title: useCase.title, owner: useCase.owner, values: { ...s.values, goal: useCase.goal } })), [useCase]);
   const scope = scopeOf(spec);
   const stage = stageOf(spec);
