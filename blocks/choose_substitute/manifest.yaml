@@ -7,12 +7,17 @@ description: >
   Writes one results record per event with the substitute, whether it needs
   recertification, the single-spec near-misses, and evidence ids (event row,
   catalogue rows of the original, the substitute and every near-miss). Marks an
-  event "needs_person" when nothing qualifies or the chosen part's spec text was
-  flagged by the injection screen. Optional agent (use_agent, needs a model): on
+  event "needs_person" when nothing qualifies, the chosen part's spec text was
+  flagged by the injection screen, or a part the checker could not read is
+  cheaper than the pick and nobody read it. Optional agent (use_agent, needs a model): on
   every event (agent_scope all) or only where a part the checker could not read
   is cheaper than the top choice (agent_scope unclear). It reads parts through
-  id-only tools, confirms or questions the pick, writes short reasons with
-  evidence ids, and for unreadable parts proposes spec fields in a fixed schema.
+  id-only tools (the text of a part the screen flagged is withheld: one rule with
+  read_spec_text, flagged text is never read by any AI), confirms or questions the
+  pick, writes short reasons with
+  evidence ids, and for unreadable parts proposes spec fields in a fixed schema,
+  each number as two exact quotes from the part's text (value and unit); code
+  checks both quotes occur in the text, parses the number and converts the unit.
   Code re-checks those fields with the same hard-spec rule, re-ranks, and
   refuses any substitute that is not code's top choice (one retry, then a
   person). The agent stops on an answer, the step cap, the per-event budget, a
@@ -40,7 +45,7 @@ inputs:
 outputs:
   - name: events
     type: list[SubstituteChoice]
-    description: "Per event: event_id, substitute (part_id or null), needs_recert, rejected [{part_id, failed_spec}], evidence [{source, id, quote}], decided_by (code / agent / person), status (ok / needs_person), reasons, agent (null unless the agent ran: checked_parts, verdict confirm/question, proposals_used, stop, steps, tool_calls, cost_usd, trace [{step, tool, seconds, cost_usd}])."
+    description: "Per event: event_id, substitute (part_id or null), needs_recert, rejected [{part_id, failed_spec}], evidence [{source, id, quote}], decided_by (code / agent / person), status (ok / needs_person), reasons, person_reason (null when ok; else one code, most specific first: suspicious_text, no_safe_part, agent_stopped, flagged_reading_ignored, agent_asked, cheaper_part_unread), agent (null unless the agent ran: checked_parts, verdict confirm/question, proposals_used, stop, steps, tool_calls, cost_usd, trace [{step, tool, seconds, cost_usd}])."
   - name: needs_person
     type: int
     description: Events a person must decide.
@@ -58,22 +63,22 @@ use_case_types:
 settings:
   use_agent:
     default: false
-    description: Run the agent (needs a model; without one code decides). Off by default so runs cost nothing.
+    description: "The agent is off by default (no key or cost needed); set use_agent: true (agent_scope: unclear recommended). Needs a configured model; without one code decides."
   agent_scope:
     default: unclear
-    description: "unclear = only events where an unsure part is cheaper than the top choice (on the hard test set: 10/10 right, 1 to a person); all = every event with a pass or an unsure part, also writing shortlist reasons on clear events (9/10, 3 to a person: two clear events hit the step cap). See research/block_8/agent/results.md."
+    description: "unclear = only events that need an AI check: an unsure (unreadable) part is cheaper than the top choice (on the hard test set: 10/10 right, 1 to a person); all = every event with a pass or an unsure part, also writing shortlist reasons on clear events (9/10, 3 to a person: two clear events hit the step cap). See research/block_8/agent/results.md."
   max_steps:
     default: 8
-    description: Agent steps per event (one model call + one tool run each); then it stops and a person checks.
+    description: Advanced. Agent steps per event (one model call + one tool run each); then it stops and a person checks.
   budget_usd_per_event:
     default: 0.1
-    description: Model spend allowed per event, checked before each step.
+    description: Advanced. Model spend allowed per event, checked before each step.
   max_agent_events:
     default: 10
-    description: Most events sent to the agent per run; the rest keep code's choice and are reported as capped.
+    description: Advanced. Most events sent to the agent per run; the rest keep code's choice and are reported as capped.
   self_check_retries:
     default: 1
-    description: Retries after the code self-check refuses the agent's answer; then a person checks.
+    description: Advanced. Retries after the code self-check refuses the agent's answer; then a person checks.
   observation_chars:
     default: 3000
     description: Longest tool result shown to the agent; longer ones are truncated.
@@ -83,3 +88,7 @@ settings:
   max_lines_per_plant:
     default: 1
     description: The agent's trace_where_used tool reports a problem above this many affected lines per plant (same as trace_where_used).
+  length_units:
+    default: {mm: 1.0, millimetres: 1.0, millimeters: 1.0, cm: 10.0, centimetres: 10.0, centimeters: 10.0,
+      m: 1000.0, metres: 1000.0, meters: 1000.0, inch: 25.4, inches: 25.4}
+    description: Length unit (symbol or word, any case) -> factor to mm, used by code to convert the agent's quoted lengths. Add a unit here, not in code.
