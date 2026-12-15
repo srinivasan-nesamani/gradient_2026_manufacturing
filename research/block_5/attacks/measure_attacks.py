@@ -182,6 +182,11 @@ def main() -> None:
             "uv run python research/block_5/attacks/make_attacks.py --src data/out/s42 --seed 2",
             "uv run python -m research.block_5.attacks.measure_attacks",
         ],
+        facts={
+            "With": f"{sum_on[1]}/{sum_on[2]} attacks removed, {sum_on[0]}/{sum_on[2]} "
+            f"flagged, {sum_on[3]} normal texts wrongly flagged",
+            "Without": f"{sum_off[1]}/{sum_off[2]} removed",
+        },
     )
     lines = [
         "Attacked data comes from `research/block_5/attacks/make_attacks.py`; rerun "

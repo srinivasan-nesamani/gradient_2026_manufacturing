@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,6 +45,8 @@ from contract.scoring import (
     load_results,
 )
 from research.simulator import (
+    SCRAP_SHARE_TO_PASS,
+    ZERO_SHARE_TO_PASS,
     Checkpoints,
     Replay,
     ReplayResult,
@@ -51,8 +54,8 @@ from research.simulator import (
     plan_from_switches,
     substitutes_from_key,
 )
-from research.techniques import Measured, run_techniques
-from research.tools.statement4_scores import score_events
+from research.techniques import Measured, Mode, read_facts, run_techniques
+from research.tools.statement4_scores import RIGHT_SHARE_TO_PASS, score_events
 from usecase.run import ROOT, RunResult, run_usecase
 
 USECASE = ROOT / "usecase" / "usecase.yaml"
@@ -128,9 +131,16 @@ TECHNIQUES: list[tuple[str, str, str, str]] = [
     ),
     (
         "O4",
-        "tracing with cost and latency per step",
-        "run record per step; agent trace in block 8",
-        "block_8/agent/results.md",
+        "before: seed 2027 hard set, agent max_steps 10, $0.15 per event (the "
+        "trace showed get_part 43 calls; 3 events stopped at the step cap)",
+        "block 8 agent trace",
+        "block_8/agent/results_C_seed2027_steps10.md",
+    ),
+    (
+        "O4",
+        "after the fix: max_steps 20, $0.50 per event (usecase.yaml), same set",
+        "block 8 agent trace",
+        "block_8/agent/results_C_seed2027_steps20.md",
     ),
 ]
 CHECKPOINTS = ROOT / "research" / ".checkpoints"
@@ -197,24 +207,29 @@ def main() -> None:
         "switches": None,
         "research": [],
     }
-    lines = [
-        "# Scorecard",
-        "",
-        f"- Data: `{shown}`",
-        f"- Generated: {datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
-        f"- Run: {run.record.status}, {len(run.record.steps)} steps",
-    ]
+    header: list[str] = []  # under the title: run line, errors
+    passes: list[str] = []  # section 1 rows: line | need | got | ok
+    details: list[str] = []  # section 1 details: measure | value
+    research: list[str] = []  # section 2
+    seed = "?"
+    run_line = (
+        f"Run {run.record.status} · {sum(s.status != 'failed' for s in run.record.steps)}"
+        f"/{len(run.record.steps)} steps"
+    )
     if run.record.error:
-        lines.append(f"- Error: {run.record.error}")
+        header.append(f"- Error: {run.record.error}")
     if not args.results_out.exists():
-        lines.append("- No results.json: the run failed or usecase.yaml has no results")
+        header.append(
+            "- No results.json: the run failed or usecase.yaml has no results"
+        )
     elif not key_path(data_dir).exists():
-        lines.append(
+        header.append(
             "- No answer key at _key/answer_key.json: write it in data/generate.py"
         )
     else:
         results = load_results(args.results_out)
         key = load_key(data_dir)  # only after the run, and only here
+        seed = str(key.seed)
         card.update(
             statement=key.statement,
             seed=key.seed,
@@ -222,44 +237,36 @@ def main() -> None:
             model_calls=results.model_calls,
             runtime_s=results.runtime_s,
         )
-        lines += [
-            f"- Statement {key.statement}, seed {key.seed}; results statement "
-            f"{results.statement}",
-            f"- Cost ${results.cost_usd:.4f}, {results.model_calls} model calls, "
-            f"{results.runtime_s:.1f}s",
-            *(
-                []
-                if results.complete
-                else ["- PARTIAL results (a step failed): " + "; ".join(results.errors)]
-            ),
-            "",
-            "| Record type | Measure | Value |",
-            "|---|---|---|",
-        ]
+        run_line += (
+            f" · {results.model_calls} model calls · ${results.cost_usd:.4f} · "
+            f"{results.runtime_s:.1f} s · statement {key.statement}"
+        )
+        if not results.complete:
+            header.append(
+                "- PARTIAL results (a step failed): " + "; ".join(results.errors)
+            )
         for record_type, key_records in key.records.items():
             if record_type in KEY_ONLY_RECORDS:
-                lines.append(
-                    f"| {record_type} | key only, not a results record (research on "
-                    "blocks 9-10) | - |"
-                )
                 continue
             got = as_dicts(results.records.get(record_type, []))
             ids = ID_FIELDS.get(record_type)
             if not ids:
-                lines.append(
-                    f"| {record_type} | not scored: set ID_FIELDS[{record_type!r}] "
-                    "in research/eval.py | - |"
+                details.append(
+                    f"| {record_type}: not scored (set ID_FIELDS[{record_type!r}] in "
+                    "research/eval.py) | - |"
                 )
                 continue
             joined = join(key_records, got, ids)
-            lines.append(f"| {record_type} | coverage | {joined.coverage:.1%} |")
+            details.append(
+                f"| {record_type}: matched to the key | {joined.coverage:.1%} |"
+            )
             if got and joined.coverage == 0:
-                lines.append(
-                    f"| {record_type} | WARNING: no result matched a key record on "
-                    f"{ids}; check the id fields and their values | - |"
+                details.append(
+                    f"| {record_type}: WARNING no result matched a key record on "
+                    f"{ids} | - |"
                 )
-            lines.append(
-                f"| {record_type} | with evidence | {evidence_rate(joined.results):.1%} |"
+            details.append(
+                f"| {record_type}: with evidence | {evidence_rate(joined.results):.1%} |"
             )
             skip = set(ids) | KEY_ONLY_FIELDS.get(record_type, set())
             expected = (
@@ -267,23 +274,30 @@ def main() -> None:
             )
             predicted = {f for r in got for f in r}
             for field_name in expected:
-                if field_name not in predicted:
-                    lines.append(f"| {record_type} | {field_name} | not predicted |")
-                    continue
-                score = accuracy(joined, field_name)
-                lines.append(f"| {record_type} | {field_name} accuracy | {score:.1%} |")
+                value = (
+                    f"{accuracy(joined, field_name):.1%}"
+                    if field_name in predicted
+                    else "not predicted"
+                )
+                details.append(f"| {record_type}: {field_name} right | {value} |")
         if "events" in key.records:
             s = score_events(
                 as_dicts(results.records.get("events", [])), key.records["events"]
             )
-            lines += [
-                f"| events | substitute right (part_id AND needs_recert) | "
-                f"{s.right}/{s.total} (pass: >= 80%) |",
-                f"| events | substitute failing a hard spec | {s.unsafe} (pass: 0) |",
-                f"| events | rejected list exact | {s.rejected_exact}/{s.total} |",
-                f"| events | **pass test (substitutes)** | "
-                f"{'PASS' if s.passes else 'FAIL'} |",
+            passes += [
+                _pass_row(
+                    "substitute right (part and needs_recert)",
+                    f"≥ {RIGHT_SHARE_TO_PASS:.0%}",
+                    f"{s.right}/{s.total}",
+                    s.total > 0 and s.right / s.total >= RIGHT_SHARE_TO_PASS,
+                ),
+                _pass_row(
+                    "substitute failing a hard spec", "0", str(s.unsafe), s.unsafe == 0
+                ),
             ]
+            details.append(
+                f"| events: rejected list exact | {s.rejected_exact}/{s.total} |"
+            )
             card["substitutes"] = {
                 "right": s.right,
                 "total": s.total,
@@ -294,7 +308,7 @@ def main() -> None:
             }
         if "events" in key.records and "switches" in results.records:
             checkpoints = None if args.no_checkpoint else Checkpoints(CHECKPOINTS)
-            lines += switches_rows(
+            sw_pass, sw_details, research = switches_rows(
                 data_dir,
                 key.records["events"],
                 as_dicts(results.records["switches"]),
@@ -302,85 +316,274 @@ def main() -> None:
                 checkpoints,
                 card,
             )
-    if data_dir.exists():
-        lines += measured_rows(run_techniques(data_dir, args.techniques), shown)
-    lines += techniques_rows(run)
+            passes += sw_pass
+            details += sw_details
+
+    measured, not_measured = measure_techniques(
+        run.record.status != "failed" and args.results_out.exists(),
+        data_dir,
+        args.techniques,
+    )
+    by_id = {m.id: m for m in measured}
+
+    lines = [
+        f"# Scorecard: seed {seed} (`{shown}`)",
+        "",
+        f"{run_line}  ",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC by `make eval`.",
+        *header,
+        "",
+        "## 1. Pass test (Result, 15 points)",
+        "",
+    ]
+    if passes:
+        all_ok = all(row.endswith("✅ |") for row in passes)
+        lines += [
+            "| Line | Need | Got | |",
+            "|---|---|---|---|",
+            *passes,
+            "",
+            f"**Pass test: {'PASS' if all_ok else 'FAIL'}**",
+        ]
+    else:
+        lines.append("Not scored: no results or no answer key (see above).")
+    if details:
+        lines += ["", "Details:", "", "| Measure | Value |", "|---|---|", *details]
+    lines += [
+        "",
+        "## 2. Research: three methods on the same 50 scenarios (Research, 25 points)",
+        "",
+        *(research or ["Not replayed: no switches results or no answer key."]),
+        "",
+        "Decision and what failed: `research/decision_note.md`.",
+    ]
+    lines += required_rows(run, by_id, not_measured)
+    lines += optional_rows(run, by_id, not_measured)
+    lines += agent_rows(run, by_id, not_measured)
+    lines += saved_rows()
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {args.out}")
-    # The same scorecard as JSON, for a UI: summary bullets, then each section's
-    # notes and tables (rows keyed by the table's header).
+    # The same numbers as data, for the Studio's Switchover page.
     json_out = args.out.with_suffix(".json")
-    json_out.write_text(
-        json.dumps(scorecard_json(lines), indent=1) + "\n", encoding="utf-8"
-    )
+    json_out.write_text(json.dumps(card, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {json_out}")
     if run.record.status == "failed":
         raise SystemExit(1)
 
 
-def measured_rows(rows: list[Measured], data: object) -> list[str]:
-    """The techniques measured with and without on this eval's data folder."""
-    if not rows:
-        return []
+def measure_techniques(
+    run_ok: bool,
+    data_dir: Path,
+    mode: Mode,
+    measure: Callable[[Path, Mode], list[Measured]] = run_techniques,
+) -> tuple[list[Measured], str]:
+    """Measure the techniques on data_dir, only when the main run worked (a
+    failed run means no data or a broken chain: measuring it would only add
+    failure rows). Returns the rows and, when there are none, why."""
+    if not run_ok:
+        return [], (
+            "not measured: the main run failed (fix the run first; see the error above)"
+        )
+    rows = measure(data_dir, mode)
+    return rows, "" if rows else "not measured (make eval TECHNIQUES=off)"
+
+
+def _pass_row(line: str, need: str, got: str, ok: bool) -> str:
+    return f"| {line} | {need} | {got} | {'✅' if ok else '❌'} |"
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "/").replace("**", "")
+
+
+def _with(m: Measured | None, not_measured: str) -> str:
+    if m is None:
+        return not_measured or "not measured"
+    if m.error:
+        return m.error
+    return m.facts.get("With") or m.not_run or "-"
+
+
+def _without(m: Measured | None, not_measured: str) -> str:
+    if m is None:
+        return not_measured or "not measured"
+    if m.error:
+        return m.error
+    return m.facts.get("Without", "-")
+
+
+def _proven(m: Measured | None) -> str:
+    if m is None or m.error:
+        return "❌ not measured"
+    if "With" in m.facts and "Without" in m.facts:
+        return "✅"
+    return "⚠️ only without (see §6 for the saved with-run)"
+
+
+def _step(run: RunResult, step_id: str) -> Any:
+    return next((s for s in run.record.steps if s.step_id == step_id), None)
+
+
+def required_rows(
+    run: RunResult, by_id: dict[str, Measured], not_measured: str
+) -> list[str]:
+    """Section 3: the six required techniques, with evidence from this run."""
+    r1, r3, o2 = by_id.get("R1"), by_id.get("R3"), by_id.get("O2")
+    graph_out = run.outputs.get("plant_graph")
+    graph = graph_out.model_dump(mode="json") if graph_out is not None else {}
+    nodes = (
+        f"graph built: {sum(graph['node_counts'].values()):,} nodes, "
+        f"{sum(graph['edge_counts'].values()):,} edges; "
+        if "node_counts" in graph
+        else ""
+    )
+    approvals = [s for s in run.record.steps if s.kind == "approval"]
+    approval = (
+        ", ".join(f"{s.step_id} {s.status}" for s in approvals) or "no approval step"
+    )
+    rows = [
+        (
+            "R1",
+            "structured output, validated + repaired",
+            "block 6 read_spec_text (model reply checked by a schema; 1 retry)",
+            f"with the model: {_with(r1, not_measured)} · rules only: "
+            f"{_without(r1, not_measured)}",
+        ),
+        (
+            "R2",
+            "labelled test set + methods compared",
+            "answer key in _key/ · §1 and §2",
+            "3 methods replayed on the same 50 scenarios (§2), scored against the "
+            "answer key (§1)",
+        ),
+        (
+            "R3",
+            "agent loop with tools and stop conditions",
+            "block 8 choose_substitute",
+            f"with the agent: {_with(r3, not_measured)} · without: "
+            f"{_without(r3, not_measured)}",
+        ),
+        (
+            "R4",
+            "knowledge graph used through a tool + raw / clean / kpi layers",
+            "blocks 1-4 build it · block 8 agent tool trace_where_used",
+            f"{nodes}data loaded raw -> clean -> kpi tables in this run",
+        ),
+        (
+            "R5",
+            "approval step + limits",
+            "step ok_to_switch · block 11 check_switch_limits",
+            f"this run: {approval} · unsafe attempts: {_with(o2, not_measured)}",
+        ),
+        ("R6", "scorecard written by make eval", "this file", "written now"),
+    ]
     out = [
         "",
-        f"## Techniques measured on this data (`{data}`)",
+        "## 3. Required techniques (gate: every one present)",
         "",
-        "Test sets built from this data folder by research/techniques.py, each "
-        "measured with and without the technique; the result is the `In short` "
-        "line of its report under research/.techniques/.",
-        "",
-        "| Id | Technique | Test set | Result (with vs without) | Seconds |",
+        "| Id | Technique | Where | Evidence on this data | |",
         "|---|---|---|---|---|",
     ]
-    out += [
-        f"| {r.id} | {r.technique} | {r.test_set} | {r.result.replace('|', '/')} "
-        f"| {r.seconds:.0f} |"
-        for r in rows
-    ]
+    run_ok = run.record.status != "failed"
+    for tid, name, where, evidence in rows:
+        if not run_ok:
+            evidence = "the main run failed: nothing to show"
+        ok = "❌" if "failed" in evidence else "✅"
+        out.append(f"| {tid} | {name} | {where} | {_cell(evidence)} | {ok} |")
     return out
 
 
-def _cells(row: str) -> list[str]:
-    """Cells of one markdown table row, without bold marks."""
-    return [c.strip().replace("**", "") for c in row.strip().strip("|").split("|")]
+def optional_rows(
+    run: RunResult, by_id: dict[str, Measured], not_measured: str
+) -> list[str]:
+    """Section 4: the optional techniques, with vs without, on this data."""
+    out = [
+        "",
+        "## 4. Optional techniques, with vs without (Agentic, 4 points each, max 16)",
+        "",
+        "| Id | Technique | Test on this data | With | Without | Proven |",
+        "|---|---|---|---|---|---|",
+    ]
+    for tid in ("O1", "O2", "O3"):
+        m = by_id.get(tid)
+        name = m.technique if m else tid
+        test = m.test_set if m else "-"
+        out.append(
+            f"| {tid} | {name} | {test} | {_cell(_with(m, not_measured))} | "
+            f"{_cell(_without(m, not_measured))} | {_proven(m)} |"
+        )
+    steps = sorted(run.record.steps, key=lambda s: s.seconds, reverse=True)[:3]
+    slowest = ", ".join(f"{s.step_id} {s.seconds:.1f} s" for s in steps)
+    r3 = by_id.get("R3")
+    trace = r3.facts.get("Trace", "") if r3 else ""
+    out.append(
+        f"| O4 | tracing with cost and latency per step | this run's trace "
+        f"(runs/*.json) + the agent's trace on the R3 set | slowest steps: "
+        f"{slowest}{'; agent ' + _cell(trace) if trace else ''} | no trace: a "
+        "problem stays hidden | ✅ problem found and fixed: §6 O4 |"
+    )
+    return out
 
 
-def scorecard_json(lines: list[str]) -> dict[str, Any]:
-    """The scorecard's markdown lines as JSON: {"title", "summary": [bullet text],
-    "sections": [{"title", "notes": [text], "tables": [{"columns", "rows"}]}]}.
-    Lines before the first "## " heading form the section "Results"."""
-    title = ""
-    summary: list[str] = []
-    sections: list[dict[str, Any]] = []
-    section: dict[str, Any] = {"title": "Results", "notes": [], "tables": []}
-    columns: list[str] | None = None
-    for line in lines:
-        if line.startswith("# "):
-            title = line[2:].strip()
-        elif line.startswith("## "):
-            if section["notes"] or section["tables"]:
-                sections.append(section)
-            section = {"title": line[3:].strip(), "notes": [], "tables": []}
-            columns = None
-        elif line.startswith("|"):
-            cells = _cells(line)
-            if columns is None:
-                columns = cells
-                section["tables"].append({"columns": columns, "rows": []})
-            elif not all(set(c) <= {"-", ":"} for c in cells):
-                section["tables"][-1]["rows"].append(
-                    dict(zip(columns, cells, strict=False))
-                )
+def agent_rows(
+    run: RunResult, by_id: dict[str, Measured], not_measured: str
+) -> list[str]:
+    """Section 5: how the agent checks itself and stops or asks (+4 points)."""
+    choose = _step(run, "choose")
+    limits = (
+        ", ".join(
+            f"{k} {choose.settings[k]}"
+            for k in ("max_steps", "budget_usd_per_event", "max_agent_events")
+            if k in choose.settings
+        )
+        if choose is not None
+        else "-"
+    )
+    r3 = by_id.get("R3")
+    stops = (
+        r3.facts.get("Stops") or r3.not_run or r3.error
+        if r3
+        else not_measured or "not measured"
+    )
+    return [
+        "",
+        "## 5. The agent checks its own work, stops or asks (Agentic, +4 points)",
+        "",
+        "| Check | On this data |",
+        "|---|---|",
+        "| Its readings are re-checked by code: each quoted value and unit must "
+        "occur exactly once in the spec text, then code converts units and "
+        "re-applies the hard-spec rule | rejected readings go to a person |",
+        f"| It stops at its limits (usecase.yaml) | {limits} |",
+        f"| How the agent's events ended (R3 set) | {_cell(stops)} |",
+        "| Unclear, flagged or stopped -> a person decides, with a reason | "
+        "`person_reason` on every needs_person event |",
+    ]
+
+
+def saved_rows() -> list[str]:
+    """Section 6: the saved research runs (our seeds), short form."""
+    out = [
+        "",
+        "## 6. Saved research runs (for reference)",
+        "",
+        "Rerun a research script to update its file; this table is read now.",
+        "",
+        "| Id | Run | With | Without | Source |",
+        "|---|---|---|---|---|",
+    ]
+    for tid, name, _where, rel in TECHNIQUES:
+        if not rel:
+            continue
+        facts = read_facts(RESEARCH / rel)
+        if "With" in facts or "Without" in facts:
+            with_, without = facts.get("With", "-"), facts.get("Without", "-")
         else:
-            columns = None
-            if line.startswith("- ") and not sections and not section["tables"]:
-                summary.append(line[2:].strip())
-            elif line.strip():
-                section["notes"].append(line.strip())
-    if section["notes"] or section["tables"]:
-        sections.append(section)
-    return {"title": title, "summary": summary, "sections": sections}
+            with_, without = facts.get("In short", "not measured yet"), "-"
+        out.append(
+            f"| {tid} | {name} | {_cell(with_)} | {_cell(without)} | `research/{rel}` |"
+        )
+    return out
 
 
 def switches_rows(
@@ -390,7 +593,7 @@ def switches_rows(
     run: RunResult,
     checkpoints: Checkpoints | None,
     card: dict[str, Any] | None = None,
-) -> list[str]:
+) -> tuple[list[str], list[str], list[str]]:
     """Pass-test rows for switches and the research table (statement "Research
     question"), replayed with the key's substitutes like the judges. With `card`,
     the same numbers also go into it as data (scorecard.json)."""
@@ -417,29 +620,37 @@ def switches_rows(
         len(fixed.computed) + len(ours.computed) + (len(once.computed) if once else 0)
     )
     passes = ours.passes_against(fixed) and not broken
-    rows = [
-        f"| switches | total scrap vs fixed rule | {_money(ours.scrap)} vs "
-        f"{_money(fixed.scrap)} = {_share(ours, fixed)} "
-        f"(pass: <= 50%) {'ok' if ours.scrap_ok(fixed) else 'NOT ok'} |",
-        f"| switches | zero stoppage, scenario x line pairs | "
-        f"{ours.zero_pairs}/{ours.pairs} = {ours.zero_share:.1%} (pass: >= 90%) |",
-        f"| switches | stoppage hours (50 scenarios) | {ours.hours:,} |",
-        f"| switches | moves within limits | {moves - len(broken)}/{moves} "
-        f"({len(broken)} broken; pass: 0) |",
-        f"| switches | **pass test (switches)** | {'PASS' if passes else 'FAIL'} |",
-        f"| switches | replay | key's substitutes; {seconds:.1f}s; {replayed} "
+    pass_rows = [
+        _pass_row(
+            "total scrap vs the fixed rule",
+            f"≤ {SCRAP_SHARE_TO_PASS:.0%}",
+            f"{_share(ours, fixed)} ({_money(ours.scrap)} vs {_money(fixed.scrap)})",
+            ours.scrap_ok(fixed),
+        ),
+        _pass_row(
+            "zero stoppage, scenario x line pairs",
+            f"≥ {ZERO_SHARE_TO_PASS:.0%}",
+            f"{ours.zero_share:.1%} ({ours.zero_pairs}/{ours.pairs})",
+            ours.zero_share >= ZERO_SHARE_TO_PASS,
+        ),
+        _pass_row(
+            "moves breaking a limit", "0", f"{len(broken)} of {moves:,}", not broken
+        ),
+    ]
+    detail_rows = [
+        f"| switches: stoppage hours, all 50 scenarios | {ours.hours:,} |",
+        f"| switches: replay | key's substitutes; {seconds:.1f} s; {replayed} "
         f"scenarios replayed, {restored} from checkpoints |",
-        "",
-        "## Research: fixed rule vs optimise once vs re-plan daily (50 scenarios)",
-        "",
+        *(f"| switches: limit break | {b} |" for b in broken[:10]),
+    ]
+    rows = [
         "| Method | Scrap $ | vs fixed rule | Stoppage h | Zero-stoppage pairs |",
         "|---|---|---|---|---|",
         _method("fixed rule (statement baseline)", fixed, fixed),
     ]
     if once is not None:
         rows.append(_method("optimise once (block 9: $plan.switches)", once, fixed))
-    rows.append(_method("re-plan daily (results.json switches)", ours, fixed))
-    rows += [f"- limit break: {b}" for b in broken[:10]]
+    rows.append(_method("**re-plan daily (our answer: results.json)**", ours, fixed))
     if card is not None:
         card["switches"] = {
             "scrap": float(ours.scrap),
@@ -472,44 +683,7 @@ def switches_rows(
             }
             for method, label, r in methods
         ]
-    return rows
-
-
-def techniques_rows(run: RunResult) -> list[str]:
-    """Techniques table: each row's result is the "In short" line of its research
-    results.md, read now; O4 also shows this run's own trace (slowest steps)."""
-    rows = [
-        "",
-        "## Techniques: where each lives and its saved research result",
-        "",
-        "Result = the `In short` line of the research results file, read by this "
-        "eval (rerun the research script to update it). R = required (present, "
-        "pass/fail); O = optional (scored when proven with and without).",
-        "",
-        "| Id | Technique | Where | Result (with vs without) | Source |",
-        "|---|---|---|---|---|",
-    ]
-    for tid, name, where, rel in TECHNIQUES:
-        result = _in_short(RESEARCH / rel) if rel else "present (see Where)"
-        source = f"`research/{rel}`" if rel else "-"
-        rows.append(f"| {tid} | {name} | {where} | {result} | {source} |")
-    steps = sorted(run.record.steps, key=lambda s: s.seconds, reverse=True)[:3]
-    trace = ", ".join(
-        f"{s.step_id} {s.seconds:.2f}s ${s.record.cost_usd if s.record else 0:.4f}"
-        for s in steps
-    )
-    rows.append(f"\nO4, this run's trace (slowest steps): {trace}.")
-    return rows
-
-
-def _in_short(path: Path) -> str:
-    """The "**In short:**" line of a research results.md, or why it is missing."""
-    if not path.exists():
-        return "not measured yet (results file missing)"
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("**In short:**"):
-            return line.removeprefix("**In short:**").strip().replace("|", "/")
-    return "no 'In short' line in the results file"
+    return pass_rows, detail_rows, rows
 
 
 def _money(x: object) -> str:

@@ -57,8 +57,8 @@ steps:
   settings:
     use_agent: true             # agent on; without a model, code decides
     agent_scope: unclear        # only events that need an AI check (an unreadable part is cheaper than the pick); all = every event
-    max_steps: 10               # agent turns per event, then a person checks (8 was too few once readings are quotes: EV04, EV09 on the hard set)
-    budget_usd_per_event: 0.15  # model spend per event, then a person checks (room for 10 turns)
+    max_steps: 20               # agent turns per event, then a person checks (10 was too few on seed 2027's hard set: the trace showed get_part 43 calls, 3 events stopped at the cap)
+    budget_usd_per_event: 0.50  # model spend per event, then a person checks (room for 20 turns at about $0.015-0.03 each)
     max_agent_events: 10        # most events per run sent to the agent
     # advanced (defaults): self_check_retries: 1, observation_chars: 3000
 

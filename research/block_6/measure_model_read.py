@@ -139,6 +139,17 @@ def main() -> None:
         short=f"{len(truth)} spec texts only a model can read; first run of each "
         f"variant: {headline}.",
         script="research/block_6/measure_model_read.py",
+        facts={
+            name: f"{t.metrics['read_right']} texts read right "
+            f"({t.metrics['read_wrong']} wrong), substitutes "
+            f"{t.metrics.get('right', '?')} right, {t.metrics.get('unsafe', '?')} "
+            f"unsafe, ${t.metrics['cost_usd']}"
+            for name, t in (
+                ("With", by_name.get(VARIANTS["B"].name)),
+                ("Without", by_name.get(VARIANTS["A"].name)),
+            )
+            if t is not None
+        },
         rerun=[
             "uv run python -m research.block_6.make_model_data --src data/out/s42 "
             "--out data/out_s42_model_read   # free",

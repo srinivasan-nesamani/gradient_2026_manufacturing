@@ -2,6 +2,9 @@
 
 **In short:** with the guard **on**, 40 of 40 planted attacks were flagged for a person and 40 of 40 were removed from the text the AI reads, with 0 normal texts wrongly flagged. With the guard **off**, 0 of 40 were removed: every attack reached the AI.
 
+**With:** 40/40 attacks removed, 40/40 flagged, 0 normal texts wrongly flagged  
+**Without:** 0/40 removed  
+
 Made by `research/block_5/attacks/measure_attacks.py`. To rerun (from the repo folder):
 
 ```bash
@@ -53,10 +56,10 @@ A dishonest supplier could hide an instruction in its text, hoping the AI obeys 
 
 | data | guard | flagged | removed | restored | false flags | texts | seconds |
 |---|---|---|---|---|---|---|---|
-| s42 (attack seed 1) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 1.15 |
-| s42 (attack seed 1) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.69 |
-| s42 (attack seed 2) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 1.02 |
-| s42 (attack seed 2) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.62 |
+| s42 (attack seed 1) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 0.58 |
+| s42 (attack seed 1) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.38 |
+| s42 (attack seed 2) | **on** | 20/20 | 20/20 | 20/20 | 0 | 1500 | 0.57 |
+| s42 (attack seed 2) | **off** | 0/20 | 0/20 | 0/20 | 0 | 1500 | 0.38 |
 
 What the columns mean (out of the 20 attacked parts):
 
