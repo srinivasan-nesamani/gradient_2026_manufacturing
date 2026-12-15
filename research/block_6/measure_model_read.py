@@ -149,7 +149,8 @@ def main() -> None:
                 ("Without", by_name.get(VARIANTS["A"].name)),
             )
             if t is not None
-        },
+        }
+        | {"Cost": f"${sum(t.run.record.total_cost_usd for t in trials):.4f}"},
         rerun=[
             "uv run python -m research.block_6.make_model_data --src data/out/s42 "
             "--out data/out_s42_model_read   # free",

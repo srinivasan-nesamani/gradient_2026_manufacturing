@@ -1,7 +1,8 @@
 # Scorecard: seed 42 (`data/out`)
 
-Run ok · 16/16 steps · 0 model calls · $0.0000 · 9.1 s · statement 4  
-Generated 2026-12-15 14:05 UTC by `make eval`.
+Main run: Run ok · 16/16 steps · 0 model calls · $0.0000 · 8.2 s · statement 4  
+Technique measures (§3-§5): free sides only; AI sides not run: free mode (make eval TECHNIQUES=free) · $0.0000 model cost · 1.5 min  
+Generated 2026-12-15 14:45 UTC by `make eval`.
 
 ## 1. Pass test (Result, 15 points)
 
@@ -55,7 +56,7 @@ Decision and what failed: `research/decision_note.md`.
 | O1 | prompt-injection tests and guardrails | 40 attacks planted | 40/40 attacks removed, 40/40 flagged, 0 normal texts wrongly flagged | 0/40 removed | ✅ |
 | O2 | permissions and hooks around tool calls | 30 unsafe attempts | 30/30 unsafe attempts blocked | 0/30 blocked | ✅ |
 | O3 | durable workflow that survives a restart | forced stop at scenario 25 | 25 of 50 scenarios redone after the stop | 50 of 50 redone | ✅ |
-| O4 | tracing with cost and latency per step | this run's trace (runs/*.json) + the agent's trace on the R3 set | slowest steps: replan 3.1 s, candidates 1.8 s, specs 1.7 s | no trace: a problem stays hidden | ✅ problem found and fixed: §6 O4 |
+| O4 | tracing with cost and latency per step | this run's trace (runs/*.json) + the agent's trace on the R3 set | slowest steps: replan 2.8 s, specs 1.6 s, candidates 1.6 s | no trace: a problem stays hidden | ✅ problem found and fixed: §6 O4 |
 
 ## 5. The agent checks its own work, stops or asks (Agentic, +4 points)
 
@@ -82,4 +83,4 @@ Rerun a research script to update its file; this table is read now.
 | O2 | permissions and hooks around tool calls | 30/30 unsafe attempts blocked | 0/30 blocked | `research/block_11/attacks/results.md` |
 | O3 | durable workflow that survives a restart | 25 of 50 scenarios redone after the stop | 50 of 50 redone | `research/eval_checkpoints/results.md` |
 | O4 | before: seed 2027 hard set, agent max_steps 10, $0.15 per event (the trace showed get_part 43 calls; 3 events stopped at the step cap) | substitutes right (pass test: at least 80%, and 0 unsafe), first run of each variant: C: agent, scope unclear: 6/10 right, 0 unsafe, 5 to a person, $0.9437; A: without agent: 4/10 right, 0 unsafe, 8 to a person, $0.0. | - | `research/block_8/agent/results_C_seed2027_steps10.md` |
-| O4 | after the fix: max_steps 20, $0.50 per event (usecase.yaml), same set | not measured yet | - | `research/block_8/agent/results_C_seed2027_steps20.md` |
+| O4 | after the fix: max_steps 20, $0.50 per event (usecase.yaml), same set | 9/10 right, 0 unsafe, 2 to a person, $1.2284 | 4/10 right, 0 unsafe, 8 to a person, $0.0 | `research/block_8/agent/results_C_seed2027_steps20.md` |

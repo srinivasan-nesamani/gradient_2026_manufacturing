@@ -140,3 +140,22 @@ def test_no_measures_when_the_main_run_failed(tmp_path: Path) -> None:
 )
 def test_model_key_follows_model_provider(provider: str, expected: bool) -> None:
     assert has_model_key({"MODEL_PROVIDER": provider}) is expected
+
+
+def test_header_line_says_which_sides_ran_and_their_cost() -> None:
+    from research.eval import techniques_line
+
+    paid = [
+        Measured("R3", "t", "s", {"With": "w", "Cost": "$1.2284"}, seconds=180),
+        Measured("R1", "t", "s", {"With": "w", "Cost": "$0.0939"}, seconds=60),
+    ]
+    assert techniques_line(paid, "") == (
+        "free and AI sides measured (model key set) · $1.3223 model cost · 4.0 min"
+    )
+    free = [Measured("R3", "t", "s", {"Without": "wo"}, not_run="not run: no key")]
+    assert techniques_line(free, "").startswith(
+        "free sides only; AI sides not run: no key · $0.0000"
+    )
+    assert techniques_line([], "not measured: the main run failed") == (
+        "not measured: the main run failed"
+    )

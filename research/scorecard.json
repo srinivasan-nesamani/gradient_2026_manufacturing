@@ -1,7 +1,7 @@
 {
  "data_dir": "data/out",
- "generated_at": "2026-12-15T14:03:22+00:00",
- "run_id": "2026-12-15T14-03-13-927002Z",
+ "generated_at": "2026-12-15T14:44:07+00:00",
+ "run_id": "2026-12-15T14-43-59-976227Z",
  "run_status": "ok",
  "error": null,
  "has_results": true,
@@ -10,7 +10,7 @@
  "seed": 42,
  "cost_usd": 0.0,
  "model_calls": 0,
- "runtime_s": 9.146,
+ "runtime_s": 8.218,
  "substitutes": {
   "right": 10,
   "total": 10,

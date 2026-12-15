@@ -259,7 +259,8 @@ def main() -> None:
     )
     report = Report(
         "Block 8 agent: with vs without, on the hard test set",
-        facts=_facts(by_name),
+        facts=_facts(by_name)
+        | {"Cost": f"${sum(t.run.record.total_cost_usd for t in trials):.4f}"},
         short=f"substitutes right (pass test: at least 80%, and 0 unsafe), first "
         f"run of each variant: {headline}.",
         script="research/block_8/agent/measure_agent.py",

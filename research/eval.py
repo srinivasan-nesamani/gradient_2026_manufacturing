@@ -329,7 +329,8 @@ def main() -> None:
     lines = [
         f"# Scorecard: seed {seed} (`{shown}`)",
         "",
-        f"{run_line}  ",
+        f"Main run: {run_line}  ",
+        f"Technique measures (§3-§5): {techniques_line(measured, not_measured)}  ",
         f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC by `make eval`.",
         *header,
         "",
@@ -386,6 +387,28 @@ def measure_techniques(
         )
     rows = measure(data_dir, mode)
     return rows, "" if rows else "not measured (make eval TECHNIQUES=off)"
+
+
+def techniques_line(measured: list[Measured], not_measured: str) -> str:
+    """One header line: which technique sides ran, their model cost and time."""
+    if not measured:
+        return not_measured
+    reasons = sorted({m.not_run for m in measured if m.not_run})
+    sides = (
+        "free sides only; AI sides " + "; ".join(reasons)
+        if reasons
+        else "free and AI sides measured (model key set)"
+    )
+    cost = sum(_dollars(m.facts.get("Cost", "")) for m in measured)
+    seconds = sum(m.seconds for m in measured)
+    return f"{sides} · ${cost:.4f} model cost · {seconds / 60:.1f} min"
+
+
+def _dollars(text: str) -> float:
+    try:
+        return float(text.lstrip("$"))
+    except ValueError:
+        return 0.0
 
 
 def _pass_row(line: str, need: str, got: str, ok: bool) -> str:
