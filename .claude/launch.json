@@ -17,6 +17,7 @@
       "name": "studio-api-8011",
       "runtimeExecutable": ".venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "demo.api", "--port", "8011"],
+      "env": { "MODEL_PROVIDER": " " },
       "port": 8011,
       "autoPort": false
     },
