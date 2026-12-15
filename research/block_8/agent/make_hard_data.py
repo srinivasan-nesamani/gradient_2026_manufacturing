@@ -81,11 +81,17 @@ def _length(mm: Decimal, unit: str) -> str:
     return _plain(mm / (Decimal(10) if unit == "centimetres" else Decimal(1000)))
 
 
+# Family names as the injection screen knows them ("o_ring" -> "o-ring", not
+# "o ring": "o" alone is an unknown word and gets the text flagged).
+DISPLAY = {"o_ring": "o-ring"}
+
+
 def rewrite(fields: dict[str, Any], i: int) -> str:
     """The same facts in one of three phrasings the rules do not know: lengths
     in centimetres or metres instead of mm. Only words the injection screen
     allows, so the texts are not flagged (that would test a different path)."""
-    family = str(fields["part_family"]).replace("_", " ")
+    family = DISPLAY.get(str(fields["part_family"]), str(fields["part_family"]))
+    family = family.replace("_", " ")
     dims = {k: Decimal(str(v)) for k, v in fields["dims_mm"].items()}
     tol = Decimal(str(fields["tol_mm"]))
     rating, unit = _rating(fields, i)
