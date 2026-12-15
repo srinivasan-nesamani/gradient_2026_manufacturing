@@ -356,7 +356,7 @@ function Studio({ spec }: { spec: Spec }) {
       ) : mode === "data" ? (
         page(<DataModelView />)
       ) : mode === "report" ? (
-        page(<ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
+        page(<ReportView spec={spec} graph={flow.graph} onShowStep={showFix} />)
       ) : mode === "runs" ? (
         page(
           <RunsView

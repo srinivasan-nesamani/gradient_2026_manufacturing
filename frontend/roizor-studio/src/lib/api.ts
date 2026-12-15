@@ -175,6 +175,8 @@ export type ApiRecordSummary = {
   finished_at: string | null;
   status: "ok" | "stopped" | "failed";
   dry_run: boolean;
+  /** make eval and the Studio's dry runs: never waited for input */
+  unattended?: boolean;
   model: string;
   steps: { step_id: string; block: string | null; status: string; seconds: number }[];
   total_cost_usd: number;
@@ -245,7 +247,19 @@ export type ApiEventScore = {
   rejected_exact: boolean;
   tags: string[];
 };
-export type ApiMethod = { id: string; label: string; scrap: number; scrap_share: number | null; hours: number; zero_pairs: number; pairs: number; zero_share: number };
+export type ApiScenarioScore = { scenario_id: number; scrap: number; hours: number; pairs: number; zero_pairs: number };
+export type ApiMethod = {
+  id: string;
+  label: string;
+  scrap: number;
+  scrap_share: number | null;
+  hours: number;
+  zero_pairs: number;
+  pairs: number;
+  zero_share: number;
+  /** Each scenario's figures, in scenario order (a scorecard from before this field has none) */
+  scenarios?: ApiScenarioScore[];
+};
 export type ApiScorecard = {
   data_dir: string;
   generated_at: string;

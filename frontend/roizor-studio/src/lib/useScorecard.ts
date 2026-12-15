@@ -17,6 +17,15 @@ export type ScorecardState = {
   reload: () => void;
 };
 
+/** An error as a person can act on it. "Not Found" means the API process predates /api/scorecard and /api/eval:
+ *  it was started without --reload before they were added, so it never loaded them */
+function explain(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /not found|^404/i.test(msg)
+    ? "The Studio API that is running is older than this page: it has no /api/scorecard. Stop it and start it again (make studio-api, which also reloads on code changes)"
+    : msg;
+}
+
 export function useScorecard(): ScorecardState {
   const up = useBackend().state === "up";
   const [card, setCard] = useState<ApiScorecard | null>(null);
@@ -35,7 +44,7 @@ export function useScorecard(): ScorecardState {
         setError(null);
         if (r.eval.running) timer.current = window.setTimeout(load, 2000);
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => setError(explain(e)))
       .finally(() => setLoading(false));
   }, []);
 
@@ -49,7 +58,7 @@ export function useScorecard(): ScorecardState {
     api
       .startEval()
       .then(() => load())
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => setError(explain(e)));
   }, [load]);
 
   return { card, eval: evalState, loading: up && loading, error, runEval, reload: load };

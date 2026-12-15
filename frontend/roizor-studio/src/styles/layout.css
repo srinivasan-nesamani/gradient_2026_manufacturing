@@ -977,7 +977,9 @@ h1, h2, h3, h4 { margin: 0; }
 .report__made li > :last-child { justify-self: start; max-width: 100%; }
 
 /* KPI cards as tabs (Metrics Dashboard): the name is the tab button, and the whole card is its hit area */
-.report__kpi-head { padding-bottom: 0; align-items: center; }
+.report__kpi-head { padding-bottom: 0; align-items: center; gap: 8px; }
+/* The name shrinks next to the cue ("Shown below" is wider than "Show") and wraps to a second line instead of running under it */
+.report__kpi-head .ui-crd__titles, .report__kpi-head .ui-crd__title { min-width: 0; }
 .report__kpi-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 /* An icon on a small tile (stat cards, panel titles, section headings); purple when it marks the selected card */
@@ -995,7 +997,7 @@ h1, h2, h3, h4 { margin: 0; }
   content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); pointer-events: none;
   border: 8px solid transparent; border-bottom: 0; border-top-color: var(--brand-select);
 }
-.report__kpi-tab { all: unset; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--page-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.report__kpi-tab { all: unset; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--page-muted); min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 .report__kpi-tab[aria-selected="true"] { color: var(--page-ink); }
 .report__kpi[data-selected] .report__stat-value { color: var(--page-ink); }
 .report__chart-controls { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }

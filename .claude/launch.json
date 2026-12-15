@@ -9,13 +9,15 @@
     {
       "name": "studio-api",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "demo.api"],
-      "port": 8000
+      "runtimeArgs": ["-m", "demo.api", "--reload"],
+      "port": 8000,
+      "autoPort": false
     },
     {
       "name": "studio-api-8011",
       "runtimeExecutable": ".venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "demo.api", "--port", "8011"],
+      "env": { "MODEL_PROVIDER": " " },
       "port": 8011,
       "autoPort": false
     },
