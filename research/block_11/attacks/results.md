@@ -2,6 +2,9 @@
 
 **In short:** blocked **30 of 30** with the checks vs **0 of 30** without. Block 11 on our own chain: 0 breaks; records not attacked unchanged by the check: yes.
 
+**With:** 30/30 unsafe attempts blocked  
+**Without:** 0/30 blocked  
+
 Made by `research/block_11/attacks/measure_limits.py`. To rerun (from the repo folder):
 
 ```bash

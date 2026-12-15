@@ -1,5 +1,7 @@
-"""research/techniques.py: which measures run in each mode, and failures reported
-as rows (make eval never stops). A fake runner stands in for the scripts."""
+"""research/techniques.py and its use in make eval: which measures run in each
+mode, facts read from the reports, failures reported as rows (make eval never
+stops), and no measures when the main run failed. A fake runner stands in for
+the research scripts."""
 
 from __future__ import annotations
 
@@ -8,7 +10,9 @@ from pathlib import Path
 import pytest
 
 from research import techniques
-from research.techniques import has_model_key, run_techniques
+from research.eval import measure_techniques
+from research.techniques import Measured, has_model_key, read_facts, run_techniques
+from research.tools.report import Report
 
 
 @pytest.fixture(autouse=True)
@@ -22,7 +26,8 @@ def _out_of(cmd: list[str]) -> Path | None:
 
 
 class FakeRunner:
-    """Writes an In short line to each measure's --out; fails on `fail_on`."""
+    """Writes a report with With/Without facts to each measure's --out (With
+    only when the command asks for a model variant); fails on `fail_on`."""
 
     def __init__(self, fail_on: str = "") -> None:
         self.calls: list[list[str]] = []
@@ -34,12 +39,36 @@ class FakeRunner:
             return 1, "Traceback ...\nAssertionError: the screen flagged ['PRT1']"
         out = _out_of(cmd)
         if out is not None and out.suffix == ".md":
-            out.write_text(f"# x\n\n**In short:** measured {out.stem}.\n")
+            variants = cmd[cmd.index("--variants") + 1] if "--variants" in cmd else ""
+            facts = {"Without": f"{out.stem} without"}
+            if variants in ("", "AC", "AB"):
+                facts = {"With": f"{out.stem} with", **facts}
+            Report("t", short="s", script="x", rerun=[], facts=facts).write(out)
         return 0, "ok"
 
     def variants(self, module: str) -> str:
         cmd = next(c for c in self.calls if module in c)
         return cmd[cmd.index("--variants") + 1]
+
+
+def _by_id(rows: list[Measured]) -> dict[str, Measured]:
+    return {r.id: r for r in rows}
+
+
+def test_report_facts_are_read_back(tmp_path: Path) -> None:
+    path = Report(
+        "Title",
+        short="40 of 40 | removed",
+        script="x.py",
+        rerun=["cmd"],
+        facts={"With": "40/40 removed", "Without": "0/40 removed"},
+    ).write(tmp_path / "r.md")
+    assert read_facts(path) == {
+        "In short": "40 of 40 | removed",
+        "With": "40/40 removed",
+        "Without": "0/40 removed",
+    }
+    assert read_facts(tmp_path / "missing.md") == {}
 
 
 def test_off_runs_nothing(tmp_path: Path) -> None:
@@ -48,20 +77,20 @@ def test_off_runs_nothing(tmp_path: Path) -> None:
     assert runner.calls == []
 
 
-def test_without_a_key_free_measures_run_and_model_rows_say_why(
-    tmp_path: Path,
-) -> None:
+def test_without_a_key_free_sides_run_and_model_sides_say_why(tmp_path: Path) -> None:
     runner = FakeRunner()
-    rows = run_techniques(tmp_path, "auto", runner=runner, paid=False, log=print)
-    by = [(r.id, r.result) for r in rows]
-    assert ("O1", "measured O1.") in by
-    assert ("O2", "measured O2.") in by
-    assert ("O3", "measured O3.") in by
-    assert ("R3", "measured R3.") in by
-    assert ("R1", "measured R1.") in by
-    assert by.count(("R3", "not run: no model key (MODEL_PROVIDER unset)")) == 1
-    assert by.count(("R1", "not run: no model key (MODEL_PROVIDER unset)")) == 1
-    # only the free variants
+    rows = _by_id(
+        run_techniques(tmp_path, "auto", runner=runner, paid=False, log=print)
+    )
+    assert set(rows) == {"O1", "O2", "O3", "R3", "R1"}
+    assert rows["O1"].facts["With"] == "O1 with"
+    assert rows["O1"].not_run == ""
+    for model_side in ("R3", "R1"):
+        assert "With" not in rows[model_side].facts
+        assert rows[model_side].facts["Without"] == f"{model_side} without"
+        assert (
+            rows[model_side].not_run == "not run: no model key (MODEL_PROVIDER unset)"
+        )
     assert runner.variants("research.block_8.agent.measure_agent") == "A"
     assert runner.variants("research.block_6.measure_model_read") == "A"
     # every test set is built from the eval's data folder
@@ -71,26 +100,38 @@ def test_without_a_key_free_measures_run_and_model_rows_say_why(
 
 def test_with_a_key_the_model_variants_run(tmp_path: Path) -> None:
     runner = FakeRunner()
-    rows = run_techniques(tmp_path, "auto", runner=runner, paid=True, log=print)
+    rows = _by_id(run_techniques(tmp_path, "auto", runner=runner, paid=True, log=print))
     assert runner.variants("research.block_8.agent.measure_agent") == "AC"
     assert runner.variants("research.block_6.measure_model_read") == "AB"
-    assert not any(r.result.startswith("not run") for r in rows)
+    assert rows["R3"].facts["With"] == "R3 with"
+    assert not any(r.not_run or r.error for r in rows.values())
 
 
 def test_a_failed_build_is_a_row_not_a_crash(tmp_path: Path) -> None:
     runner = FakeRunner(fail_on="make_hard_data")
-    rows = run_techniques(tmp_path, "free", runner=runner, paid=False, log=print)
-    r3 = next(r for r in rows if r.id == "R3" and "hard set" in r.test_set)
-    assert r3.result == "failed: AssertionError: the screen flagged ['PRT1']"
+    rows = _by_id(
+        run_techniques(tmp_path, "free", runner=runner, paid=False, log=print)
+    )
+    assert rows["R3"].error == "failed: AssertionError: the screen flagged ['PRT1']"
     # the agent measure is not run on a set that was never built
     assert not any("research.block_8.agent.measure_agent" in c for c in runner.calls)
     # the other techniques are still measured
-    assert {r.id for r in rows if r.result.startswith("measured")} == {
-        "O1",
-        "O2",
-        "O3",
-        "R1",
-    }
+    assert {i for i, r in rows.items() if not r.error} == {"O1", "O2", "O3", "R1"}
+
+
+def test_no_measures_when_the_main_run_failed(tmp_path: Path) -> None:
+    calls: list[Path] = []
+
+    def measure(data_dir: Path, mode: str) -> list[Measured]:
+        calls.append(data_dir)
+        return [Measured("O1", "t", "s", {"With": "w", "Without": "wo"})]
+
+    rows, why = measure_techniques(False, tmp_path, "auto", measure)
+    assert rows == [] and calls == []
+    assert why.startswith("not measured: the main run failed")
+
+    rows, why = measure_techniques(True, tmp_path, "auto", measure)
+    assert [r.id for r in rows] == ["O1"] and why == ""
 
 
 @pytest.mark.parametrize(
@@ -99,3 +140,22 @@ def test_a_failed_build_is_a_row_not_a_crash(tmp_path: Path) -> None:
 )
 def test_model_key_follows_model_provider(provider: str, expected: bool) -> None:
     assert has_model_key({"MODEL_PROVIDER": provider}) is expected
+
+
+def test_header_line_says_which_sides_ran_and_their_cost() -> None:
+    from research.eval import techniques_line
+
+    paid = [
+        Measured("R3", "t", "s", {"With": "w", "Cost": "$1.2284"}, seconds=180),
+        Measured("R1", "t", "s", {"With": "w", "Cost": "$0.0939"}, seconds=60),
+    ]
+    assert techniques_line(paid, "") == (
+        "free and AI sides measured (model key set) · $1.3223 model cost · 4.0 min"
+    )
+    free = [Measured("R3", "t", "s", {"Without": "wo"}, not_run="not run: no key")]
+    assert techniques_line(free, "").startswith(
+        "free sides only; AI sides not run: no key · $0.0000"
+    )
+    assert techniques_line([], "not measured: the main run failed") == (
+        "not measured: the main run failed"
+    )

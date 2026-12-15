@@ -43,6 +43,10 @@ class Report:
     script: str
     rerun: list[str]
     sections: list[tuple[str, list[str]]] = field(default_factory=list)
+    # Short headline numbers, one "**<name>:** <value>" line each under In short,
+    # e.g. {"With": "40/40 removed", "Without": "0/40 removed"}. make eval's
+    # scorecard reads them (research/techniques.py, read_facts).
+    facts: dict[str, str] = field(default_factory=dict)
 
     def add(self, heading: str, lines: Sequence[str]) -> None:
         self.sections.append((heading, list(lines)))
@@ -53,6 +57,8 @@ class Report:
             "",
             f"**In short:** {self.short}",
             "",
+            *(f"**{name}:** {value}  " for name, value in self.facts.items()),
+            *([""] if self.facts else []),
             f"Made by `{self.script}`. To rerun (from the repo folder):",
             "",
             "```bash",

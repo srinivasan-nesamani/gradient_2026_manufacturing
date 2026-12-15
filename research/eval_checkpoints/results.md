@@ -2,6 +2,9 @@
 
 **In short:** after a forced stop at scenario 25, the rerun replays 25 of 50 scenarios with checkpoints vs 50 of 50 without; rerun totals equal an uninterrupted replay: yes. One scenario takes well under a second here, so the seconds saved are small; the gain grows with slower replays (more scenarios or model steps).
 
+**With:** 25 of 50 scenarios redone after the stop  
+**Without:** 50 of 50 redone  
+
 Made by `research/eval_checkpoints/measure_checkpoints.py`. To rerun (from the repo folder):
 
 ```bash
@@ -18,20 +21,20 @@ Here: block 10's switches are replayed, stopped by a forced error after 25 scena
 
 | data | replay | redone on rerun | restored | rerun s | total s (stop + rerun) | totals = uninterrupted |
 |---|---|---|---|---|---|---|
-| data/out/s42 | without | 50 of 50 | 0 | 0.18-0.26 | 0.33-0.42 | yes |
-| data/out/s42 | with checkpoints | 25 of 50 | 25 | 0.14-0.14 | 0.28-0.28 | yes |
-| data/out/s7 | without | 50 of 50 | 0 | 0.18-0.20 | 0.31-0.36 | yes |
-| data/out/s7 | with checkpoints | 25 of 50 | 25 | 0.17-0.17 | 0.33-0.35 | yes |
-| data/out/s14 | without | 50 of 50 | 0 | 0.17-0.18 | 0.29-0.33 | yes |
-| data/out/s14 | with checkpoints | 25 of 50 | 25 | 0.15-0.16 | 0.30-0.32 | yes |
+| data/out/s42 | without | 50 of 50 | 0 | 0.20-0.22 | 0.37-0.41 | yes |
+| data/out/s42 | with checkpoints | 25 of 50 | 25 | 0.17-0.19 | 0.34-0.36 | yes |
+| data/out/s7 | without | 50 of 50 | 0 | 0.20-0.24 | 0.37-0.45 | yes |
+| data/out/s7 | with checkpoints | 25 of 50 | 25 | 0.18-0.19 | 0.34-0.38 | yes |
+| data/out/s14 | without | 50 of 50 | 0 | 0.19-0.20 | 0.33-0.38 | yes |
+| data/out/s14 | with checkpoints | 25 of 50 | 25 | 0.16-0.17 | 0.32-0.33 | yes |
 
 Full replay without a stop (cost of writing checkpoints):
 
 | data | without checkpoints s | with checkpoints s |
 |---|---|---|
-| data/out/s42 | 0.18-0.19 | 0.19-0.20 |
-| data/out/s7 | 0.20-0.20 | 0.21-0.21 |
-| data/out/s14 | 0.19-0.19 | 0.20-0.20 |
+| data/out/s42 | 0.21-0.23 | 0.21-0.23 |
+| data/out/s7 | 0.23-0.25 | 0.23-0.24 |
+| data/out/s14 | 0.20-0.23 | 0.22-0.23 |
 
 ## Limits
 
